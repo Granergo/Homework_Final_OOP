@@ -20,9 +20,11 @@ import financehelper.service.AuthService;
 import financehelper.service.BudgetService;
 import financehelper.service.CategoryService;
 import financehelper.service.FinanceService;
+import financehelper.service.StatisticsService;
 import financehelper.service.WalletService;
 import financehelper.ui.BudgetConsoleController;
 import financehelper.ui.ConsoleMenu;
+import financehelper.ui.StatisticsConsoleController;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -88,6 +90,13 @@ public final class Main {
                             walletRepository
                     );
 
+            StatisticsService statisticsService =
+                    new StatisticsService(
+                            operationRepository,
+                            categoryRepository,
+                            walletRepository
+                    );
+
             ConsoleMenu menu = new ConsoleMenu(scanner);
 
             // Контроллер бюджетов использует тот же Scanner,
@@ -98,6 +107,16 @@ public final class Main {
                             menu,
                             categoryService,
                             budgetService
+                    );
+
+            // Контроллер статистики использует те же репозитории
+            // и сервис категорий, что и остальные компоненты приложения.
+            StatisticsConsoleController statisticsController =
+                    new StatisticsConsoleController(
+                            scanner,
+                            menu,
+                            categoryService,
+                            statisticsService
                     );
 
             // ==================== ГЛАВНЫЙ ЦИКЛ ====================
@@ -114,7 +133,8 @@ public final class Main {
                             walletService,
                             financeService,
                             categoryService,
-                            budgetController
+                            budgetController,
+                            statisticsController
                     );
 
                 } else {
@@ -235,7 +255,8 @@ public final class Main {
             WalletService walletService,
             FinanceService financeService,
             CategoryService categoryService,
-            BudgetConsoleController budgetController
+            BudgetConsoleController budgetController,
+            StatisticsConsoleController statisticsController
     ) {
         User currentUser = authService.getCurrentUser().orElse(null);
 
@@ -274,9 +295,7 @@ public final class Main {
 
             case 4 -> budgetController.run(currentUser.getId());
 
-            case 5 -> menu.showFeatureNotImplemented(
-                    "Статистика и аналитика"
-            );
+            case 5 -> statisticsController.run(currentUser.getId());
 
             case 6 -> menu.showFeatureNotImplemented(
                     "Переводы между пользователями"
@@ -532,7 +551,7 @@ public final class Main {
         }
     }
 
-    // ==================== РЕДАКТИРОВАНИЕ ОПЕРАЦИИ ====================
+    // ==================== РЕДАКТИРОВАНИЕ ОПЕРАЦИЙ ====================
 
     private static void handleEditOperation(
             ConsoleMenu menu,
@@ -648,7 +667,7 @@ public final class Main {
         }
     }
 
-    // ==================== УДАЛЕНИЕ ОПЕРАЦИИ ====================
+    // ==================== УДАЛЕНИЕ ОПЕРАЦИЙ ====================
 
     private static void handleDeleteOperation(
             ConsoleMenu menu,
@@ -861,7 +880,7 @@ public final class Main {
         }
     }
 
-    // ==================== УДАЛЕНИЕ КАТЕГОРИИ ====================
+    // ==================== УДАЛЕНИЕ КАТЕГОРИЙ ====================
 
     private static void handleDeleteCategory(
             ConsoleMenu menu,
