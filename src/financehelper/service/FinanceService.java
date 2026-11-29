@@ -41,8 +41,6 @@ public class FinanceService {
         this.operationRepository = operationRepository;
         this.categoryRepository = categoryRepository;
 
-        initializeDefaultCategories();
-
         long maxId = operationRepository.findAll()
                 .stream()
                 .mapToLong(FinancialOperation::getId)
@@ -99,6 +97,11 @@ public class FinanceService {
         Wallet wallet = findWallet(walletId);
         Category category = findCategory(categoryId);
 
+        validateCategoryAccess(
+                category,
+                wallet.getOwnerUserId()
+        );
+
         validateCategoryType(category, type);
 
         if (nextOperationId <= 0
@@ -136,7 +139,14 @@ public class FinanceService {
         FinancialOperation oldOperation =
                 findWalletOperation(walletId, operationId);
 
+        Wallet wallet = findWallet(walletId);
         Category newCategory = findCategory(newCategoryId);
+
+        // Проверяем доступ владельца кошелька к новой категории.
+        validateCategoryAccess(
+                newCategory,
+                wallet.getOwnerUserId()
+        );
 
         // Тип операции после редактирования не меняется.
         validateCategoryType(
@@ -232,8 +242,13 @@ public class FinanceService {
             long walletId,
             long categoryId
     ) {
-        validateWallet(walletId);
-        findCategory(categoryId);
+        Wallet wallet = findWallet(walletId);
+        Category category = findCategory(categoryId);
+
+        validateCategoryAccess(
+                category,
+                wallet.getOwnerUserId()
+        );
 
         List<FinancialOperation> operations =
                 operationRepository.findByWalletId(walletId);
@@ -286,16 +301,42 @@ public class FinanceService {
 
     // ==================== КАТЕГОРИИ ====================
 
-    public List<Category> getCategories(OperationType type) {
-        return categoryRepository.findByType(type);
+    // Получение доступных категорий определённого типа.
+    public List<Category> getCategories(
+            long userId,
+            OperationType type
+    ) {
+        validateUserId(userId);
+
+        if (type == null) {
+            throw new FinanceException(
+                    "Тип категории не указан."
+            );
+        }
+
+        return categoryRepository.findAvailableForUserAndType(
+                userId,
+                type
+        );
     }
 
-    public List<Category> getAllCategories() {
-        return categoryRepository.findAll();
+    // Получение всех системных и собственных категорий пользователя.
+    public List<Category> getAllCategories(long userId) {
+        validateUserId(userId);
+
+        return categoryRepository.findAvailableForUser(userId);
     }
 
-    public String getCategoryName(long categoryId) {
-        return findCategory(categoryId).getName();
+    // Получение названия категории с проверкой доступа.
+    public String getCategoryName(
+            long userId,
+            long categoryId
+    ) {
+        Category category = findCategory(categoryId);
+
+        validateCategoryAccess(category, userId);
+
+        return category.getName();
     }
 
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
@@ -369,6 +410,28 @@ public class FinanceService {
         return operation;
     }
 
+    private void validateUserId(long userId) {
+        if (userId <= 0) {
+            throw new FinanceException(
+                    "Некорректный идентификатор пользователя."
+            );
+        }
+    }
+
+    // Проверка доступности категории владельцу кошелька.
+    private void validateCategoryAccess(
+            Category category,
+            long userId
+    ) {
+        validateUserId(userId);
+
+        if (!category.isAvailableTo(userId)) {
+            throw new FinanceException(
+                    "У вас нет доступа к выбранной категории."
+            );
+        }
+    }
+
     private void validateCategoryType(
             Category category,
             OperationType expectedType
@@ -393,45 +456,5 @@ public class FinanceService {
                     "Сумма не может содержать более двух знаков после запятой."
             );
         }
-    }
-
-    // ==================== НАЧАЛЬНЫЕ КАТЕГОРИИ ====================
-
-    private void initializeDefaultCategories() {
-        if (!categoryRepository.findAll().isEmpty()) {
-            return;
-        }
-
-        categoryRepository.save(
-                new Category(1, "Продукты", OperationType.EXPENSE)
-        );
-
-        categoryRepository.save(
-                new Category(2, "Транспорт", OperationType.EXPENSE)
-        );
-
-        categoryRepository.save(
-                new Category(3, "Развлечения", OperationType.EXPENSE)
-        );
-
-        categoryRepository.save(
-                new Category(4, "Коммунальные услуги", OperationType.EXPENSE)
-        );
-
-        categoryRepository.save(
-                new Category(5, "Зарплата", OperationType.INCOME)
-        );
-
-        categoryRepository.save(
-                new Category(6, "Премия", OperationType.INCOME)
-        );
-
-        categoryRepository.save(
-                new Category(7, "Прочие доходы", OperationType.INCOME)
-        );
-
-        categoryRepository.save(
-                new Category(8, "Прочие расходы", OperationType.EXPENSE)
-        );
     }
 }

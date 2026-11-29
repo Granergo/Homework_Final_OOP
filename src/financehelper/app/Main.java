@@ -16,6 +16,7 @@ import financehelper.repository.memory.InMemoryFinancialOperationRepository;
 import financehelper.repository.memory.InMemoryUserRepository;
 import financehelper.repository.memory.InMemoryWalletRepository;
 import financehelper.service.AuthService;
+import financehelper.service.CategoryService;
 import financehelper.service.FinanceService;
 import financehelper.service.WalletService;
 import financehelper.ui.ConsoleMenu;
@@ -56,6 +57,14 @@ public final class Main {
             WalletService walletService =
                     new WalletService(walletRepository);
 
+            // CategoryService создаётся до FinanceService,
+            // так как он отвечает за создание системных категорий.
+            CategoryService categoryService =
+                    new CategoryService(
+                            categoryRepository,
+                            operationRepository
+                    );
+
             FinanceService financeService =
                     new FinanceService(
                             walletRepository,
@@ -77,7 +86,8 @@ public final class Main {
                             menu,
                             authService,
                             walletService,
-                            financeService
+                            financeService,
+                            categoryService
                     );
 
                 } else {
@@ -196,7 +206,8 @@ public final class Main {
             ConsoleMenu menu,
             AuthService authService,
             WalletService walletService,
-            FinanceService financeService
+            FinanceService financeService,
+            CategoryService categoryService
     ) {
         User currentUser = authService.getCurrentUser().orElse(null);
 
@@ -227,8 +238,10 @@ public final class Main {
                     financeService
             );
 
-            case 3 -> menu.showFeatureNotImplemented(
-                    "Управление категориями"
+            case 3 -> handleCategoriesMenu(
+                    menu,
+                    currentUser.getId(),
+                    categoryService
             );
 
             case 4 -> menu.showFeatureNotImplemented(
@@ -274,50 +287,59 @@ public final class Main {
                 currentUser.getId()
         );
 
+        long userId = currentUser.getId();
+        long walletId = wallet.getId();
+
         int choice = menu.showOperationsMenu();
 
         switch (choice) {
 
             case 1 -> handleAddOperation(
                     menu,
-                    wallet.getId(),
+                    userId,
+                    walletId,
                     OperationType.INCOME,
                     financeService
             );
 
             case 2 -> handleAddOperation(
                     menu,
-                    wallet.getId(),
+                    userId,
+                    walletId,
                     OperationType.EXPENSE,
                     financeService
             );
 
             case 3 -> menu.showOperationHistory(
-                    financeService.getOperations(wallet.getId()),
-                    financeService.getAllCategories()
+                    financeService.getOperations(walletId),
+                    financeService.getAllCategories(userId)
             );
 
             case 4 -> handleFilterByCategory(
                     menu,
-                    wallet.getId(),
+                    userId,
+                    walletId,
                     financeService
             );
 
             case 5 -> handleFilterByPeriod(
                     menu,
-                    wallet.getId(),
+                    userId,
+                    walletId,
                     financeService
             );
 
             case 6 -> handleEditOperation(
                     menu,
-                    wallet.getId(),
+                    userId,
+                    walletId,
                     financeService
             );
 
             case 7 -> handleDeleteOperation(
                     menu,
-                    wallet.getId(),
+                    userId,
+                    walletId,
                     financeService
             );
         }
@@ -327,11 +349,13 @@ public final class Main {
 
     private static void handleAddOperation(
             ConsoleMenu menu,
+            long userId,
             long walletId,
             OperationType type,
             FinanceService financeService
     ) {
-        List<Category> categories = financeService.getCategories(type);
+        List<Category> categories =
+                financeService.getCategories(userId, type);
 
         if (categories.isEmpty()) {
             menu.showError(
@@ -374,7 +398,7 @@ public final class Main {
             BigDecimal balance = financeService.getBalance(walletId);
 
             String categoryName =
-                    financeService.getCategoryName(categoryId);
+                    financeService.getCategoryName(userId, categoryId);
 
             menu.showOperationCreated(
                     operation,
@@ -394,10 +418,12 @@ public final class Main {
 
     private static void handleFilterByCategory(
             ConsoleMenu menu,
+            long userId,
             long walletId,
             FinanceService financeService
     ) {
-        List<Category> categories = financeService.getAllCategories();
+        List<Category> categories =
+                financeService.getAllCategories(userId);
 
         if (categories.isEmpty()) {
             menu.showError("Категории отсутствуют.");
@@ -436,6 +462,7 @@ public final class Main {
 
     private static void handleFilterByPeriod(
             ConsoleMenu menu,
+            long userId,
             long walletId,
             FinanceService financeService
     ) {
@@ -468,7 +495,7 @@ public final class Main {
 
             menu.showOperationHistory(
                     operations,
-                    financeService.getAllCategories()
+                    financeService.getAllCategories(userId)
             );
 
         } catch (FinanceException |
@@ -483,6 +510,7 @@ public final class Main {
 
     private static void handleEditOperation(
             ConsoleMenu menu,
+            long userId,
             long walletId,
             FinanceService financeService
     ) {
@@ -498,7 +526,7 @@ public final class Main {
 
         menu.showOperationHistory(
                 operations,
-                financeService.getAllCategories()
+                financeService.getAllCategories(userId)
         );
 
         Long operationId = menu.readPositiveLong(
@@ -519,6 +547,7 @@ public final class Main {
             menu.showOperationDetails(
                     oldOperation,
                     financeService.getCategoryName(
+                            userId,
                             oldOperation.getCategoryId()
                     )
             );
@@ -548,6 +577,7 @@ public final class Main {
 
                 List<Category> categories =
                         financeService.getCategories(
+                                userId,
                                 oldOperation.getType()
                         );
 
@@ -577,7 +607,10 @@ public final class Main {
 
             menu.showOperationUpdated(
                     updatedOperation,
-                    financeService.getCategoryName(newCategoryId),
+                    financeService.getCategoryName(
+                            userId,
+                            newCategoryId
+                    ),
                     balance
             );
 
@@ -593,6 +626,7 @@ public final class Main {
 
     private static void handleDeleteOperation(
             ConsoleMenu menu,
+            long userId,
             long walletId,
             FinanceService financeService
     ) {
@@ -608,7 +642,7 @@ public final class Main {
 
         menu.showOperationHistory(
                 operations,
-                financeService.getAllCategories()
+                financeService.getAllCategories(userId)
         );
 
         Long operationId = menu.readPositiveLong(
@@ -629,6 +663,7 @@ public final class Main {
             menu.showOperationDetails(
                     operation,
                     financeService.getCategoryName(
+                            userId,
                             operation.getCategoryId()
                     )
             );
@@ -654,6 +689,196 @@ public final class Main {
                     deletedOperation,
                     balance
             );
+
+        } catch (FinanceException |
+                 IllegalArgumentException |
+                 IllegalStateException e) {
+
+            menu.showError(e.getMessage());
+        }
+    }
+
+    // ==================== УПРАВЛЕНИЕ КАТЕГОРИЯМИ ====================
+
+    private static void handleCategoriesMenu(
+            ConsoleMenu menu,
+            long userId,
+            CategoryService categoryService
+    ) {
+        int choice = menu.showCategoriesMenu();
+
+        switch (choice) {
+
+            case 1 -> menu.showCategoryList(
+                    categoryService.getCategoriesForUser(
+                            userId,
+                            OperationType.INCOME
+                    ),
+                    "КАТЕГОРИИ ДОХОДОВ"
+            );
+
+            case 2 -> menu.showCategoryList(
+                    categoryService.getCategoriesForUser(
+                            userId,
+                            OperationType.EXPENSE
+                    ),
+                    "КАТЕГОРИИ РАСХОДОВ"
+            );
+
+            case 3 -> handleCreateCategory(
+                    menu,
+                    userId,
+                    categoryService
+            );
+
+            case 4 -> handleRenameCategory(
+                    menu,
+                    userId,
+                    categoryService
+            );
+
+            case 5 -> handleDeleteCategory(
+                    menu,
+                    userId,
+                    categoryService
+            );
+        }
+    }
+
+    // ==================== СОЗДАНИЕ КАТЕГОРИИ ====================
+
+    private static void handleCreateCategory(
+            ConsoleMenu menu,
+            long userId,
+            CategoryService categoryService
+    ) {
+        menu.showInformation("Создание пользовательской категории");
+
+        OperationType type = menu.readOperationType();
+
+        if (type == null) {
+            return;
+        }
+
+        String name = menu.readCategoryName();
+
+        if (name == null) {
+            return;
+        }
+
+        try {
+            Category category = categoryService.createCategory(
+                    userId,
+                    name,
+                    type
+            );
+
+            menu.showCategoryCreated(category);
+
+        } catch (FinanceException |
+                 IllegalArgumentException |
+                 IllegalStateException e) {
+
+            menu.showError(e.getMessage());
+        }
+    }
+
+    // ==================== ПЕРЕИМЕНОВАНИЕ КАТЕГОРИИ ====================
+
+    private static void handleRenameCategory(
+            ConsoleMenu menu,
+            long userId,
+            CategoryService categoryService
+    ) {
+        List<Category> categories =
+                categoryService.getOwnedCategories(userId);
+
+        if (categories.isEmpty()) {
+            menu.showInformation(
+                    "У вас пока нет пользовательских категорий."
+            );
+            return;
+        }
+
+        menu.showCategoryList(
+                categories,
+                "МОИ КАТЕГОРИИ"
+        );
+
+        Long categoryId = menu.readCategoryId(categories);
+
+        if (categoryId == null) {
+            return;
+        }
+
+        String newName = menu.readCategoryName();
+
+        if (newName == null) {
+            return;
+        }
+
+        try {
+            Category updatedCategory =
+                    categoryService.renameCategory(
+                            userId,
+                            categoryId,
+                            newName
+                    );
+
+            menu.showCategoryUpdated(updatedCategory);
+
+        } catch (FinanceException |
+                 IllegalArgumentException |
+                 IllegalStateException e) {
+
+            menu.showError(e.getMessage());
+        }
+    }
+
+    // ==================== УДАЛЕНИЕ КАТЕГОРИИ ====================
+
+    private static void handleDeleteCategory(
+            ConsoleMenu menu,
+            long userId,
+            CategoryService categoryService
+    ) {
+        List<Category> categories =
+                categoryService.getOwnedCategories(userId);
+
+        if (categories.isEmpty()) {
+            menu.showInformation(
+                    "У вас пока нет пользовательских категорий."
+            );
+            return;
+        }
+
+        menu.showCategoryList(
+                categories,
+                "МОИ КАТЕГОРИИ"
+        );
+
+        Long categoryId = menu.readCategoryId(categories);
+
+        if (categoryId == null) {
+            return;
+        }
+
+        boolean confirmed = menu.readConfirmation(
+                "Вы действительно хотите удалить категорию? (да/нет): "
+        );
+
+        if (!confirmed) {
+            menu.showInformation("Удаление категории отменено.");
+            return;
+        }
+
+        try {
+            categoryService.deleteCategory(
+                    userId,
+                    categoryId
+            );
+
+            menu.showCategoryDeleted();
 
         } catch (FinanceException |
                  IllegalArgumentException |

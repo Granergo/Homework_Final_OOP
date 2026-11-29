@@ -14,6 +14,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.List;
+import java.util.Locale;
 import java.util.Scanner;
 
 public class ConsoleMenu {
@@ -101,7 +102,7 @@ public class ConsoleMenu {
         System.out.println("2. Показать категории расходов");
         System.out.println("3. Создать категорию");
         System.out.println("4. Изменить название категории");
-        System.out.println("5. Архивировать категорию");
+        System.out.println("5. Удалить пользовательскую категорию");
         System.out.println("0. Назад");
         System.out.println();
 
@@ -410,7 +411,7 @@ public class ConsoleMenu {
 
             String input = scanner.nextLine()
                     .trim()
-                    .toLowerCase();
+                    .toLowerCase(Locale.ROOT);
 
             if (input.equals("д") || input.equals("да")
                     || input.equals("y") || input.equals("yes")) {
@@ -597,6 +598,126 @@ public class ConsoleMenu {
         );
 
         System.out.println();
+    }
+
+    // ==================== ВВОД ДАННЫХ КАТЕГОРИИ ====================
+
+    public String readCategoryName() {
+        while (true) {
+            System.out.print(
+                    "Введите название категории (0 - отмена): "
+            );
+
+            if (!scanner.hasNextLine()) {
+                return null;
+            }
+
+            String name = scanner.nextLine().trim();
+
+            if (name.equals("0")) {
+                return null;
+            }
+
+            if (name.isBlank()) {
+                System.out.println(
+                        "Ошибка: название не может быть пустым."
+                );
+                continue;
+            }
+
+            if (name.length() > 50) {
+                System.out.println(
+                        "Ошибка: название не должно превышать 50 символов."
+                );
+                continue;
+            }
+
+            return name;
+        }
+    }
+
+    // ==================== ВЫБОР ТИПА КАТЕГОРИИ ====================
+
+    public OperationType readOperationType() {
+        printHeader("ТИП КАТЕГОРИИ");
+
+        System.out.println("1. Доход");
+        System.out.println("2. Расход");
+        System.out.println("0. Отмена");
+        System.out.println();
+
+        int choice = readChoice("Выберите тип: ", 0, 2);
+
+        return switch (choice) {
+            case 1 -> OperationType.INCOME;
+            case 2 -> OperationType.EXPENSE;
+            default -> null;
+        };
+    }
+
+    // ==================== СПИСОК КАТЕГОРИЙ ДЛЯ УПРАВЛЕНИЯ ====================
+
+    public void showCategoryList(
+            List<Category> categories,
+            String title
+    ) {
+        printHeader(title);
+
+        if (categories == null || categories.isEmpty()) {
+            System.out.println("Категории отсутствуют.");
+            System.out.println();
+            return;
+        }
+
+        for (Category category : categories) {
+
+            String type = category.getType() == OperationType.INCOME
+                    ? "Доход"
+                    : "Расход";
+
+            String categoryOwner = category.isSystemCategory()
+                    ? "Системная"
+                    : "Пользовательская";
+
+            System.out.printf(
+                    "%d. %s | %s | %s%n",
+                    category.getId(),
+                    category.getName(),
+                    type,
+                    categoryOwner
+            );
+        }
+
+        System.out.println();
+    }
+
+    // ==================== РЕЗУЛЬТАТЫ УПРАВЛЕНИЯ КАТЕГОРИЯМИ ====================
+
+    public void showCategoryCreated(Category category) {
+        printHeader("КАТЕГОРИЯ СОЗДАНА");
+
+        System.out.println("Категория успешно создана.");
+        System.out.println("Номер: " + category.getId());
+        System.out.println("Название: " + category.getName());
+        System.out.println(
+                "Тип: " + (category.getType() == OperationType.INCOME
+                        ? "Доход"
+                        : "Расход")
+        );
+        System.out.println();
+    }
+
+    public void showCategoryUpdated(Category category) {
+        printHeader("КАТЕГОРИЯ ОБНОВЛЕНА");
+
+        System.out.println("Название категории изменено.");
+        System.out.println("Номер: " + category.getId());
+        System.out.println("Новое название: " + category.getName());
+        System.out.println();
+    }
+
+    public void showCategoryDeleted() {
+        showInformation("Категория успешно удалена.");
     }
 
     // ==================== РЕЗУЛЬТАТЫ АВТОРИЗАЦИИ ====================

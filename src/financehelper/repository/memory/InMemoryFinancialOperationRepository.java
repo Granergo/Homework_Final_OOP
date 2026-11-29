@@ -94,6 +94,21 @@ public class InMemoryFinancialOperationRepository
     }
 
     @Override
+    public boolean existsByCategoryId(long categoryId) {
+        if (categoryId <= 0) {
+            throw new IllegalArgumentException(
+                    "Идентификатор категории должен быть положительным."
+            );
+        }
+
+        return operations.values()
+                .stream()
+                .anyMatch(operation ->
+                        operation.getCategoryId() == categoryId
+                );
+    }
+
+    @Override
     public List<FinancialOperation> findAll() {
         return List.copyOf(operations.values());
     }

@@ -1,3 +1,4 @@
+
 package financehelper.repository;
 
 import financehelper.model.FinancialOperation;
@@ -21,6 +22,9 @@ public interface FinancialOperationRepository {
 
     // Получение операций конкретного кошелька.
     List<FinancialOperation> findByWalletId(long walletId);
+
+    // Проверка, используется ли категория в финансовых операциях.
+    boolean existsByCategoryId(long categoryId);
 
     // Получение всех операций.
     List<FinancialOperation> findAll();
