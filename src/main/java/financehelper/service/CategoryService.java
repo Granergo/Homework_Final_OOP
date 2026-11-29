@@ -1,9 +1,9 @@
-
 package financehelper.service;
 
 import financehelper.exception.FinanceException;
 import financehelper.model.Category;
 import financehelper.model.OperationType;
+import financehelper.repository.BudgetRepository;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
 
@@ -13,21 +13,26 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final FinancialOperationRepository operationRepository;
+    private final BudgetRepository budgetRepository;
 
     private long nextCategoryId;
 
     public CategoryService(
             CategoryRepository categoryRepository,
-            FinancialOperationRepository operationRepository
+            FinancialOperationRepository operationRepository,
+            BudgetRepository budgetRepository
     ) {
-        if (categoryRepository == null || operationRepository == null) {
+        if (categoryRepository == null
+                || operationRepository == null
+                || budgetRepository == null) {
             throw new IllegalArgumentException(
-                    "Репозитории категорий и операций не должны быть пустыми."
+                    "Репозитории категорий, операций и бюджетов не должны быть пустыми."
             );
         }
 
         this.categoryRepository = categoryRepository;
         this.operationRepository = operationRepository;
+        this.budgetRepository = budgetRepository;
 
         initializeSystemCategories();
 
@@ -158,10 +163,18 @@ public class CategoryService {
 
         validateOwnership(category, ownerUserId);
 
+        // Нельзя удалить категорию, используемую в операциях.
         if (operationRepository.existsByCategoryId(categoryId)) {
             throw new FinanceException(
                     "Невозможно удалить категорию: она используется " +
                             "в одной или нескольких финансовых операциях."
+            );
+        }
+
+        // Нельзя удалить категорию, для которой создан бюджет.
+        if (budgetRepository.existsByCategoryId(categoryId)) {
+            throw new FinanceException(
+                    "Невозможно удалить категорию: для неё существует бюджет."
             );
         }
 

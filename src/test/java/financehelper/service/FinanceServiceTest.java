@@ -4,6 +4,7 @@ import financehelper.exception.FinanceException;
 import financehelper.model.FinancialOperation;
 import financehelper.model.OperationType;
 import financehelper.model.Wallet;
+import financehelper.repository.memory.InMemoryBudgetRepository;
 import financehelper.repository.memory.InMemoryCategoryRepository;
 import financehelper.repository.memory.InMemoryFinancialOperationRepository;
 import financehelper.repository.memory.InMemoryWalletRepository;
@@ -24,6 +25,8 @@ class FinanceServiceTest {
     private InMemoryWalletRepository walletRepository;
     private InMemoryFinancialOperationRepository operationRepository;
     private InMemoryCategoryRepository categoryRepository;
+    private InMemoryBudgetRepository budgetRepository;
+
     private CategoryService categoryService;
     private FinanceService financeService;
 
@@ -32,10 +35,12 @@ class FinanceServiceTest {
         walletRepository = new InMemoryWalletRepository();
         operationRepository = new InMemoryFinancialOperationRepository();
         categoryRepository = new InMemoryCategoryRepository();
+        budgetRepository = new InMemoryBudgetRepository();
 
         categoryService = new CategoryService(
                 categoryRepository,
-                operationRepository
+                operationRepository,
+                budgetRepository
         );
 
         walletRepository.save(
@@ -53,6 +58,8 @@ class FinanceServiceTest {
         );
     }
 
+    // ==================== ДОХОДЫ И РАСХОДЫ ====================
+
     @Test
     void addIncomeAndExpenseShouldCalculateBalance() {
         financeService.addIncome(1, new BigDecimal("1000.00"), 5);
@@ -62,10 +69,12 @@ class FinanceServiceTest {
                 new BigDecimal("1000.00"),
                 financeService.getTotalIncome(1)
         );
+
         assertEquals(
                 new BigDecimal("250.50"),
                 financeService.getTotalExpenses(1)
         );
+
         assertEquals(
                 new BigDecimal("749.50"),
                 financeService.getBalance(1)
@@ -80,6 +89,8 @@ class FinanceServiceTest {
         );
     }
 
+    // ==================== ПРОВЕРКА СУММ ====================
+
     @Test
     void addOperationShouldRejectNullAmount() {
         assertThrows(
@@ -92,7 +103,11 @@ class FinanceServiceTest {
     void addOperationShouldRejectZeroAmount() {
         assertThrows(
                 FinanceException.class,
-                () -> financeService.addExpense(1, BigDecimal.ZERO, 1)
+                () -> financeService.addExpense(
+                        1,
+                        BigDecimal.ZERO,
+                        1
+                )
         );
     }
 
@@ -107,6 +122,8 @@ class FinanceServiceTest {
                 )
         );
     }
+
+    // ==================== ПРОВЕРКА КАТЕГОРИЙ ====================
 
     @Test
     void addOperationShouldRejectCategoryWithWrongType() {
@@ -137,6 +154,8 @@ class FinanceServiceTest {
                 )
         );
     }
+
+    // ==================== ФИЛЬТРАЦИЯ ОПЕРАЦИЙ ====================
 
     @Test
     void getOperationsByCategoryShouldReturnOnlyMatchingOperations() {
@@ -176,6 +195,8 @@ class FinanceServiceTest {
         );
     }
 
+    // ==================== РЕДАКТИРОВАНИЕ ОПЕРАЦИЙ ====================
+
     @Test
     void updateOperationShouldChangeAmountWithoutChangingOperationType() {
         FinancialOperation created = financeService.addExpense(
@@ -191,13 +212,23 @@ class FinanceServiceTest {
                 1
         );
 
-        assertEquals(new BigDecimal("45.50"), updated.getAmount());
-        assertEquals(OperationType.EXPENSE, updated.getType());
+        assertEquals(
+                new BigDecimal("45.50"),
+                updated.getAmount()
+        );
+
+        assertEquals(
+                OperationType.EXPENSE,
+                updated.getType()
+        );
+
         assertEquals(
                 new BigDecimal("45.50"),
                 financeService.getTotalExpenses(1)
         );
     }
+
+    // ==================== УДАЛЕНИЕ ОПЕРАЦИЙ ====================
 
     @Test
     void deleteOperationShouldRemoveOperationAndRecalculateBalance() {
@@ -209,9 +240,17 @@ class FinanceServiceTest {
 
         financeService.deleteOperation(1, created.getId());
 
-        assertTrue(financeService.getOperations(1).isEmpty());
-        assertEquals(BigDecimal.ZERO, financeService.getBalance(1));
+        assertTrue(
+                financeService.getOperations(1).isEmpty()
+        );
+
+        assertEquals(
+                BigDecimal.ZERO,
+                financeService.getBalance(1)
+        );
     }
+
+    // ==================== ПРОВЕРКА ДОСТУПА ====================
 
     @Test
     void getOperationShouldPreventAccessThroughAnotherWallet() {
@@ -223,7 +262,10 @@ class FinanceServiceTest {
 
         assertThrows(
                 FinanceException.class,
-                () -> financeService.getOperation(2, created.getId())
+                () -> financeService.getOperation(
+                        2,
+                        created.getId()
+                )
         );
     }
 }

@@ -1,4 +1,3 @@
-
 package financehelper.app;
 
 import financehelper.exception.FinanceException;
@@ -7,18 +6,22 @@ import financehelper.model.FinancialOperation;
 import financehelper.model.OperationType;
 import financehelper.model.User;
 import financehelper.model.Wallet;
+import financehelper.repository.BudgetRepository;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
 import financehelper.repository.UserRepository;
 import financehelper.repository.WalletRepository;
+import financehelper.repository.memory.InMemoryBudgetRepository;
 import financehelper.repository.memory.InMemoryCategoryRepository;
 import financehelper.repository.memory.InMemoryFinancialOperationRepository;
 import financehelper.repository.memory.InMemoryUserRepository;
 import financehelper.repository.memory.InMemoryWalletRepository;
 import financehelper.service.AuthService;
+import financehelper.service.BudgetService;
 import financehelper.service.CategoryService;
 import financehelper.service.FinanceService;
 import financehelper.service.WalletService;
+import financehelper.ui.BudgetConsoleController;
 import financehelper.ui.ConsoleMenu;
 
 import java.math.BigDecimal;
@@ -49,6 +52,9 @@ public final class Main {
             CategoryRepository categoryRepository =
                     new InMemoryCategoryRepository();
 
+            BudgetRepository budgetRepository =
+                    new InMemoryBudgetRepository();
+
             // ==================== СОЗДАНИЕ СЕРВИСОВ ====================
 
             AuthService authService =
@@ -59,10 +65,12 @@ public final class Main {
 
             // CategoryService создаётся до FinanceService,
             // так как он отвечает за создание системных категорий.
+            // Также он проверяет, не используется ли категория в бюджете.
             CategoryService categoryService =
                     new CategoryService(
                             categoryRepository,
-                            operationRepository
+                            operationRepository,
+                            budgetRepository
                     );
 
             FinanceService financeService =
@@ -72,7 +80,25 @@ public final class Main {
                             categoryRepository
                     );
 
+            BudgetService budgetService =
+                    new BudgetService(
+                            budgetRepository,
+                            categoryRepository,
+                            operationRepository,
+                            walletRepository
+                    );
+
             ConsoleMenu menu = new ConsoleMenu(scanner);
+
+            // Контроллер бюджетов использует тот же Scanner,
+            // что и основное консольное меню.
+            BudgetConsoleController budgetController =
+                    new BudgetConsoleController(
+                            scanner,
+                            menu,
+                            categoryService,
+                            budgetService
+                    );
 
             // ==================== ГЛАВНЫЙ ЦИКЛ ====================
 
@@ -87,7 +113,8 @@ public final class Main {
                             authService,
                             walletService,
                             financeService,
-                            categoryService
+                            categoryService,
+                            budgetController
                     );
 
                 } else {
@@ -207,7 +234,8 @@ public final class Main {
             AuthService authService,
             WalletService walletService,
             FinanceService financeService,
-            CategoryService categoryService
+            CategoryService categoryService,
+            BudgetConsoleController budgetController
     ) {
         User currentUser = authService.getCurrentUser().orElse(null);
 
@@ -244,9 +272,7 @@ public final class Main {
                     categoryService
             );
 
-            case 4 -> menu.showFeatureNotImplemented(
-                    "Управление бюджетами"
-            );
+            case 4 -> budgetController.run(currentUser.getId());
 
             case 5 -> menu.showFeatureNotImplemented(
                     "Статистика и аналитика"
