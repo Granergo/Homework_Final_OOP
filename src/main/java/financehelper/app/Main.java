@@ -22,11 +22,14 @@ import financehelper.service.CategoryService;
 import financehelper.service.FinanceService;
 import financehelper.service.StatisticsService;
 import financehelper.service.WalletService;
+import financehelper.storage.JsonDataStorage;
 import financehelper.ui.BudgetConsoleController;
 import financehelper.ui.ConsoleMenu;
 import financehelper.ui.StatisticsConsoleController;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Scanner;
@@ -39,6 +42,8 @@ public final class Main {
     public static void main(String[] args) {
 
         try (Scanner scanner = new Scanner(System.in)) {
+
+            ConsoleMenu menu = new ConsoleMenu(scanner);
 
             // ==================== СОЗДАНИЕ РЕПОЗИТОРИЕВ ====================
 
@@ -57,6 +62,44 @@ public final class Main {
             BudgetRepository budgetRepository =
                     new InMemoryBudgetRepository();
 
+            // ==================== ЗАГРУЗКА СОХРАНЁННЫХ ДАННЫХ ====================
+
+            JsonDataStorage dataStorage =
+                    new JsonDataStorage(
+                            Path.of("data", "financehelper.json")
+                    );
+
+            try {
+                boolean loaded = dataStorage.load(
+                        userRepository,
+                        walletRepository,
+                        categoryRepository,
+                        operationRepository,
+                        budgetRepository
+                );
+
+                if (loaded) {
+                    menu.showInformation(
+                            "Сохранённые данные успешно загружены."
+                    );
+                } else {
+                    menu.showInformation(
+                            "Файл сохранённых данных не найден. "
+                                    + "Будет создано новое хранилище."
+                    );
+                }
+
+            } catch (IOException e) {
+                menu.showError(
+                        "Не удалось загрузить сохранённые данные.\n"
+                                + "Приложение не будет запущено, "
+                                + "чтобы не перезаписать существующее хранилище.\n"
+                                + "Причина: " + e.getMessage()
+                );
+
+                return;
+            }
+
             // ==================== СОЗДАНИЕ СЕРВИСОВ ====================
 
             AuthService authService =
@@ -65,9 +108,9 @@ public final class Main {
             WalletService walletService =
                     new WalletService(walletRepository);
 
-            // CategoryService создаётся до FinanceService,
-            // так как он отвечает за создание системных категорий.
-            // Также он проверяет, не используется ли категория в бюджете.
+            // CategoryService создаётся после загрузки данных,
+            // так как он создаёт системные категории,
+            // если в репозитории пока нет ни одной категории.
             CategoryService categoryService =
                     new CategoryService(
                             categoryRepository,
@@ -97,8 +140,6 @@ public final class Main {
                             walletRepository
                     );
 
-            ConsoleMenu menu = new ConsoleMenu(scanner);
-
             // Контроллер бюджетов использует тот же Scanner,
             // что и основное консольное меню.
             BudgetConsoleController budgetController =
@@ -121,33 +162,61 @@ public final class Main {
 
             // ==================== ГЛАВНЫЙ ЦИКЛ ====================
 
-            boolean running = true;
+            try {
 
-            while (running) {
+                boolean running = true;
 
-                if (authService.isAuthenticated()) {
+                while (running) {
 
-                    running = handleMainMenu(
-                            menu,
-                            authService,
-                            walletService,
-                            financeService,
-                            categoryService,
-                            budgetController,
-                            statisticsController
+                    if (authService.isAuthenticated()) {
+
+                        running = handleMainMenu(
+                                menu,
+                                authService,
+                                walletService,
+                                financeService,
+                                categoryService,
+                                budgetController,
+                                statisticsController
+                        );
+
+                    } else {
+
+                        running = handleAuthorizationMenu(
+                                menu,
+                                authService,
+                                walletService
+                        );
+                    }
+                }
+
+            } finally {
+
+                // При завершении приложения закрываем сессию
+                // и сохраняем все данные в JSON.
+                authService.logout();
+
+                try {
+                    dataStorage.save(
+                            userRepository,
+                            walletRepository,
+                            categoryRepository,
+                            operationRepository,
+                            budgetRepository
                     );
 
-                } else {
+                    menu.showInformation(
+                            "Все данные приложения успешно сохранены."
+                    );
 
-                    running = handleAuthorizationMenu(
-                            menu,
-                            authService,
-                            walletService
+                } catch (IOException e) {
+                    menu.showError(
+                            "Не удалось сохранить данные приложения.\n"
+                                    + "Причина: " + e.getMessage()
                     );
                 }
             }
 
-            authService.logout();
             menu.showGoodbye();
         }
     }
