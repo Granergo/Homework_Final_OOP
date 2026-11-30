@@ -423,9 +423,7 @@ public class ConsoleMenu {
                 return false;
             }
 
-            System.out.println(
-                    "Введите «да» или «нет»."
-            );
+            System.out.println("Введите «да» или «нет».");
         }
     }
 

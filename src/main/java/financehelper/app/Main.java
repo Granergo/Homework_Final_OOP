@@ -19,12 +19,15 @@ import financehelper.repository.memory.InMemoryWalletRepository;
 import financehelper.service.AuthService;
 import financehelper.service.BudgetService;
 import financehelper.service.CategoryService;
+import financehelper.service.DataExportService;
+import financehelper.service.DataImportService;
 import financehelper.service.FinanceService;
 import financehelper.service.StatisticsService;
 import financehelper.service.WalletService;
 import financehelper.storage.JsonDataStorage;
 import financehelper.ui.BudgetConsoleController;
 import financehelper.ui.ConsoleMenu;
+import financehelper.ui.DataExchangeConsoleController;
 import financehelper.ui.StatisticsConsoleController;
 
 import java.io.IOException;
@@ -41,7 +44,9 @@ public final class Main {
 
     public static void main(String[] args) {
 
-        try (Scanner scanner = new Scanner(System.in)) {
+        String inputCharset = System.getProperty("stdin.encoding", "UTF-8");
+
+        try (Scanner scanner = new Scanner(System.in, inputCharset)) {
 
             ConsoleMenu menu = new ConsoleMenu(scanner);
 
@@ -108,9 +113,6 @@ public final class Main {
             WalletService walletService =
                     new WalletService(walletRepository);
 
-            // CategoryService создаётся после загрузки данных,
-            // так как он создаёт системные категории,
-            // если в репозитории пока нет ни одной категории.
             CategoryService categoryService =
                     new CategoryService(
                             categoryRepository,
@@ -140,8 +142,27 @@ public final class Main {
                             walletRepository
                     );
 
-            // Контроллер бюджетов использует тот же Scanner,
-            // что и основное консольное меню.
+            DataExportService dataExportService =
+                    new DataExportService(
+                            operationRepository,
+                            categoryRepository,
+                            walletRepository,
+                            budgetRepository
+                    );
+
+            DataImportService dataImportService =
+                    new DataImportService(
+                            categoryService,
+                            financeService,
+                            budgetService,
+                            categoryRepository,
+                            operationRepository,
+                            walletRepository,
+                            budgetRepository
+                    );
+
+            // ==================== СОЗДАНИЕ КОНТРОЛЛЕРОВ ====================
+
             BudgetConsoleController budgetController =
                     new BudgetConsoleController(
                             scanner,
@@ -150,14 +171,20 @@ public final class Main {
                             budgetService
                     );
 
-            // Контроллер статистики использует те же репозитории
-            // и сервис категорий, что и остальные компоненты приложения.
             StatisticsConsoleController statisticsController =
                     new StatisticsConsoleController(
                             scanner,
                             menu,
                             categoryService,
                             statisticsService
+                    );
+
+            DataExchangeConsoleController dataExchangeController =
+                    new DataExchangeConsoleController(
+                            scanner,
+                            menu,
+                            dataExportService,
+                            dataImportService
                     );
 
             // ==================== ГЛАВНЫЙ ЦИКЛ ====================
@@ -177,7 +204,8 @@ public final class Main {
                                 financeService,
                                 categoryService,
                                 budgetController,
-                                statisticsController
+                                statisticsController,
+                                dataExchangeController
                         );
 
                     } else {
@@ -192,8 +220,6 @@ public final class Main {
 
             } finally {
 
-                // При завершении приложения закрываем сессию
-                // и сохраняем все данные в JSON.
                 authService.logout();
 
                 try {
@@ -325,7 +351,8 @@ public final class Main {
             FinanceService financeService,
             CategoryService categoryService,
             BudgetConsoleController budgetController,
-            StatisticsConsoleController statisticsController
+            StatisticsConsoleController statisticsController,
+            DataExchangeConsoleController dataExchangeController
     ) {
         User currentUser = authService.getCurrentUser().orElse(null);
 
@@ -370,9 +397,7 @@ public final class Main {
                     "Переводы между пользователями"
             );
 
-            case 7 -> menu.showFeatureNotImplemented(
-                    "Импорт и экспорт данных"
-            );
+            case 7 -> dataExchangeController.run(currentUser.getId());
 
             case 8 -> menu.showHelp();
 
@@ -620,7 +645,7 @@ public final class Main {
         }
     }
 
-    // ==================== РЕДАКТИРОВАНИЕ ОПЕРАЦИЙ ====================
+    // ==================== РЕДАКТИРОВАНИЕ ОПЕРАЦИИ ====================
 
     private static void handleEditOperation(
             ConsoleMenu menu,
@@ -736,7 +761,7 @@ public final class Main {
         }
     }
 
-    // ==================== УДАЛЕНИЕ ОПЕРАЦИЙ ====================
+    // ==================== УДАЛЕНИЕ ОПЕРАЦИИ ====================
 
     private static void handleDeleteOperation(
             ConsoleMenu menu,
@@ -949,7 +974,7 @@ public final class Main {
         }
     }
 
-    // ==================== УДАЛЕНИЕ КАТЕГОРИЙ ====================
+    // ==================== УДАЛЕНИЕ КАТЕГОРИИ ====================
 
     private static void handleDeleteCategory(
             ConsoleMenu menu,

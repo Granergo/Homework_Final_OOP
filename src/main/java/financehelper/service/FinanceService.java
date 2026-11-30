@@ -1,4 +1,3 @@
-
 package financehelper.service;
 
 import financehelper.exception.FinanceException;
@@ -84,6 +83,68 @@ public class FinanceService {
                 categoryId,
                 OperationType.EXPENSE
         );
+    }
+
+    // ==================== ИМПОРТ ФИНАНСОВОЙ ОПЕРАЦИИ ====================
+
+    /**
+     * Создаёт операцию с сохранением исходной даты и времени.
+     *
+     * Используется при восстановлении истории из резервной копии.
+     * Новая операция получает новый локальный идентификатор
+     * и привязывается к кошельку текущего пользователя.
+     */
+    public synchronized FinancialOperation importOperation(
+            long walletId,
+            BigDecimal amount,
+            long categoryId,
+            OperationType type,
+            LocalDateTime createdAt
+    ) {
+        validateAmount(amount);
+
+        if (type == null) {
+            throw new FinanceException(
+                    "Тип импортируемой операции не указан."
+            );
+        }
+
+        if (createdAt == null) {
+            throw new FinanceException(
+                    "Дата импортируемой операции не указана."
+            );
+        }
+
+        Wallet wallet = findWallet(walletId);
+        Category category = findCategory(categoryId);
+
+        validateCategoryAccess(
+                category,
+                wallet.getOwnerUserId()
+        );
+
+        validateCategoryType(category, type);
+
+        if (nextOperationId <= 0
+                || nextOperationId == Long.MAX_VALUE) {
+            throw new IllegalStateException(
+                    "Достигнут предел идентификаторов операций."
+            );
+        }
+
+        FinancialOperation operation = new FinancialOperation(
+                nextOperationId,
+                wallet.getId(),
+                createdAt,
+                amount,
+                type,
+                category.getId()
+        );
+
+        operationRepository.save(operation);
+        nextOperationId++;
+
+        return operation;
     }
 
     private FinancialOperation addOperation(
