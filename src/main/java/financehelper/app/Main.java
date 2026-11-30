@@ -23,12 +23,14 @@ import financehelper.service.DataExportService;
 import financehelper.service.DataImportService;
 import financehelper.service.FinanceService;
 import financehelper.service.StatisticsService;
+import financehelper.service.TransferService;
 import financehelper.service.WalletService;
 import financehelper.storage.JsonDataStorage;
 import financehelper.ui.BudgetConsoleController;
 import financehelper.ui.ConsoleMenu;
 import financehelper.ui.DataExchangeConsoleController;
 import financehelper.ui.StatisticsConsoleController;
+import financehelper.ui.TransferConsoleController;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -161,6 +163,14 @@ public final class Main {
                             budgetRepository
                     );
 
+            TransferService transferService =
+                    new TransferService(
+                            userRepository,
+                            walletService,
+                            financeService,
+                            categoryRepository
+                    );
+
             // ==================== СОЗДАНИЕ КОНТРОЛЛЕРОВ ====================
 
             BudgetConsoleController budgetController =
@@ -187,6 +197,12 @@ public final class Main {
                             dataImportService
                     );
 
+            TransferConsoleController transferController =
+                    new TransferConsoleController(
+                            menu,
+                            transferService
+                    );
+
             // ==================== ГЛАВНЫЙ ЦИКЛ ====================
 
             try {
@@ -205,7 +221,8 @@ public final class Main {
                                 categoryService,
                                 budgetController,
                                 statisticsController,
-                                dataExchangeController
+                                dataExchangeController,
+                                transferController
                         );
 
                     } else {
@@ -352,7 +369,8 @@ public final class Main {
             CategoryService categoryService,
             BudgetConsoleController budgetController,
             StatisticsConsoleController statisticsController,
-            DataExchangeConsoleController dataExchangeController
+            DataExchangeConsoleController dataExchangeController,
+            TransferConsoleController transferController
     ) {
         User currentUser = authService.getCurrentUser().orElse(null);
 
@@ -393,9 +411,7 @@ public final class Main {
 
             case 5 -> statisticsController.run(currentUser.getId());
 
-            case 6 -> menu.showFeatureNotImplemented(
-                    "Переводы между пользователями"
-            );
+            case 6 -> transferController.run(currentUser.getId());
 
             case 7 -> dataExchangeController.run(currentUser.getId());
 

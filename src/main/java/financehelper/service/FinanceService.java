@@ -85,6 +85,112 @@ public class FinanceService {
         );
     }
 
+    // ==================== АТОМАРНЫЙ ПЕРЕВОД ====================
+
+    /**
+     * Создаёт две связанные по смыслу финансовые операции:
+     * расход отправителя и доход получателя.
+     *
+     * Оба кошелька, обе категории и достаточность средств
+     * проверяются до сохранения операций.
+     */
+    public synchronized TransferOperations createTransferOperations(
+            long senderWalletId,
+            long recipientWalletId,
+            BigDecimal amount,
+            long expenseCategoryId,
+            long incomeCategoryId
+    ) {
+        validateAmount(amount);
+
+        Wallet senderWallet = findWallet(senderWalletId);
+        Wallet recipientWallet = findWallet(recipientWalletId);
+
+        if (senderWallet.getId() == recipientWallet.getId()
+                || senderWallet.getOwnerUserId()
+                == recipientWallet.getOwnerUserId()) {
+            throw new FinanceException(
+                    "Перевод должен выполняться между разными пользователями."
+            );
+        }
+
+        Category expenseCategory = findCategory(expenseCategoryId);
+        Category incomeCategory = findCategory(incomeCategoryId);
+
+        validateCategoryAccess(
+                expenseCategory,
+                senderWallet.getOwnerUserId()
+        );
+
+        validateCategoryAccess(
+                incomeCategory,
+                recipientWallet.getOwnerUserId()
+        );
+
+        validateCategoryType(
+                expenseCategory,
+                OperationType.EXPENSE
+        );
+
+        validateCategoryType(
+                incomeCategory,
+                OperationType.INCOME
+        );
+
+        BigDecimal senderBalance = getBalance(senderWalletId);
+
+        if (senderBalance.compareTo(amount) < 0) {
+            throw new FinanceException(
+                    "Недостаточно средств для выполнения перевода. "
+                            + "Доступно: " + senderBalance.toPlainString()
+                            + ", требуется: " + amount.toPlainString()
+            );
+        }
+
+        // Для двух операций нужны два последовательных ID.
+        // Long.MAX_VALUE оставляем зарезервированным как
+        // значение, означающее отсутствие следующего ID.
+        if (nextOperationId <= 0
+                || nextOperationId > Long.MAX_VALUE - 2) {
+            throw new IllegalStateException(
+                    "Недостаточно свободных идентификаторов операций."
+            );
+        }
+
+        long expenseOperationId = nextOperationId;
+        long incomeOperationId = nextOperationId + 1;
+
+        // Время обеих операций должно совпадать.
+        LocalDateTime transferTime = LocalDateTime.now();
+
+        FinancialOperation expense = new FinancialOperation(
+                expenseOperationId,
+                senderWallet.getId(),
+                transferTime,
+                amount,
+                OperationType.EXPENSE,
+                expenseCategory.getId()
+        );
+
+        FinancialOperation income = new FinancialOperation(
+                incomeOperationId,
+                recipientWallet.getId(),
+                transferTime,
+                amount,
+                OperationType.INCOME,
+                incomeCategory.getId()
+        );
+
+        // Репозиторий обязан сохранить обе операции
+        // либо не сохранить ни одной.
+        operationRepository.saveTransferPair(expense, income);
+
+        // ID увеличиваются только после успешного сохранения пары.
+        nextOperationId += 2;
+
+        return new TransferOperations(expense, income);
+    }
+
     // ==================== ИМПОРТ ФИНАНСОВОЙ ОПЕРАЦИИ ====================
 
     /**
@@ -147,6 +253,8 @@ public class FinanceService {
         return operation;
     }
 
+    // ==================== ВНУТРЕННЕЕ СОЗДАНИЕ ОПЕРАЦИИ ====================
+
     private FinancialOperation addOperation(
             long walletId,
             BigDecimal amount,
@@ -187,7 +295,7 @@ public class FinanceService {
         return operation;
     }
 
-    // ==================== РЕДАКТИРОВАНИЕ ОПЕРАЦИИ ====================
+    // ==================== РЕДАКТИРОВАНИЕ ОПЕРАЦИЙ ====================
 
     public synchronized FinancialOperation updateOperation(
             long walletId,
@@ -203,13 +311,11 @@ public class FinanceService {
         Wallet wallet = findWallet(walletId);
         Category newCategory = findCategory(newCategoryId);
 
-        // Проверяем доступ владельца кошелька к новой категории.
         validateCategoryAccess(
                 newCategory,
                 wallet.getOwnerUserId()
         );
 
-        // Тип операции после редактирования не меняется.
         validateCategoryType(
                 newCategory,
                 oldOperation.getType()
@@ -230,7 +336,7 @@ public class FinanceService {
         return updatedOperation;
     }
 
-    // ==================== УДАЛЕНИЕ ОПЕРАЦИИ ====================
+    // ==================== УДАЛЕНИЕ ОПЕРАЦИЙ ====================
 
     public synchronized FinancialOperation deleteOperation(
             long walletId,
@@ -362,7 +468,6 @@ public class FinanceService {
 
     // ==================== КАТЕГОРИИ ====================
 
-    // Получение доступных категорий определённого типа.
     public List<Category> getCategories(
             long userId,
             OperationType type
@@ -381,14 +486,12 @@ public class FinanceService {
         );
     }
 
-    // Получение всех системных и собственных категорий пользователя.
     public List<Category> getAllCategories(long userId) {
         validateUserId(userId);
 
         return categoryRepository.findAvailableForUser(userId);
     }
 
-    // Получение названия категории с проверкой доступа.
     public String getCategoryName(
             long userId,
             long categoryId
@@ -479,7 +582,6 @@ public class FinanceService {
         }
     }
 
-    // Проверка доступности категории владельцу кошелька.
     private void validateCategoryAccess(
             Category category,
             long userId
@@ -517,5 +619,13 @@ public class FinanceService {
                     "Сумма не может содержать более двух знаков после запятой."
             );
         }
+    }
+
+    // ==================== РЕЗУЛЬТАТ ПЕРЕВОДА ====================
+
+    public record TransferOperations(
+            FinancialOperation expense,
+            FinancialOperation income
+    ) {
     }
 }

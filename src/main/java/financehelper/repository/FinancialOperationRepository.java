@@ -1,4 +1,3 @@
-
 package financehelper.repository;
 
 import financehelper.model.FinancialOperation;
@@ -10,6 +9,19 @@ public interface FinancialOperationRepository {
 
     // Сохранение новой операции.
     void save(FinancialOperation operation);
+
+    /**
+     * Атомарное сохранение пары операций перевода.
+     *
+     * Метод должен сохранить обе операции или ни одной.
+     *
+     * Первая операция должна быть расходом отправителя,
+     * вторая операция должна быть доходом получателя.
+     */
+    void saveTransferPair(
+            FinancialOperation expense,
+            FinancialOperation income
+    );
 
     // Обновление существующей операции.
     void update(FinancialOperation operation);
