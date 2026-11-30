@@ -1,13 +1,8 @@
-
 package financehelper.service;
 
 import financehelper.exception.FinanceException;
 import financehelper.model.User;
 import financehelper.repository.UserRepository;
-
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -15,6 +10,8 @@ import java.security.spec.InvalidKeySpecException;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 
 public class AuthService {
 
@@ -28,8 +25,7 @@ public class AuthService {
     private static final int MIN_PASSWORD_LENGTH = 8;
     private static final int MAX_PASSWORD_LENGTH = 128;
 
-    private static final Pattern LOGIN_PATTERN =
-            Pattern.compile("[\\p{L}\\p{N}._-]{3,32}");
+    private static final Pattern LOGIN_PATTERN = Pattern.compile("[\\p{L}\\p{N}._-]{3,32}");
 
     private final UserRepository userRepository;
     private final SecureRandom secureRandom = new SecureRandom();
@@ -46,24 +42,17 @@ public class AuthService {
 
     public AuthService(UserRepository userRepository) {
         if (userRepository == null) {
-            throw new IllegalArgumentException(
-                    "Репозиторий пользователей не может быть пустым."
-            );
+            throw new IllegalArgumentException("Репозиторий пользователей не может быть пустым.");
         }
 
         this.userRepository = userRepository;
 
         // Продолжаем нумерацию, учитывая уже загруженных пользователей.
-        long maxUserId = userRepository.findAll()
-                .stream()
-                .mapToLong(User::getId)
-                .max()
-                .orElse(0);
+        long maxUserId =
+                userRepository.findAll().stream().mapToLong(User::getId).max().orElse(0);
 
         if (maxUserId == Long.MAX_VALUE) {
-            throw new IllegalStateException(
-                    "Невозможно создать новый идентификатор пользователя."
-            );
+            throw new IllegalStateException("Невозможно создать новый идентификатор пользователя.");
         }
 
         this.nextUserId = maxUserId + 1;
@@ -77,24 +66,18 @@ public class AuthService {
     public synchronized User register(String login, char[] password) {
         try {
             if (currentUser != null) {
-                throw new FinanceException(
-                        "Сначала выйдите из текущего аккаунта."
-                );
+                throw new FinanceException("Сначала выйдите из текущего аккаунта.");
             }
 
             String validLogin = validateLogin(login);
             validatePassword(password);
 
             if (userRepository.existsByLogin(validLogin)) {
-                throw new FinanceException(
-                        "Пользователь с таким логином уже зарегистрирован."
-                );
+                throw new FinanceException("Пользователь с таким логином уже зарегистрирован.");
             }
 
             if (nextUserId <= 0) {
-                throw new IllegalStateException(
-                        "Достигнут предел доступных идентификаторов пользователей."
-                );
+                throw new IllegalStateException("Достигнут предел доступных идентификаторов пользователей.");
             }
 
             // Генерируем уникальную соль для нового пользователя.
@@ -104,12 +87,7 @@ public class AuthService {
             try {
                 passwordHash = hashPassword(password, passwordSalt);
 
-                User user = new User(
-                        nextUserId++,
-                        validLogin,
-                        passwordHash,
-                        passwordSalt
-                );
+                User user = new User(nextUserId++, validLogin, passwordHash, passwordSalt);
 
                 userRepository.save(user);
 
@@ -132,33 +110,24 @@ public class AuthService {
     // ==================== АВТОРИЗАЦИЯ ====================
 
     public synchronized User login(String login, char[] password) {
-        char[] passwordToCheck = password == null
-                ? new char[0]
-                : password;
+        char[] passwordToCheck = password == null ? new char[0] : password;
 
         try {
             if (currentUser != null) {
-                throw new FinanceException(
-                        "Вы уже вошли в аккаунт. Сначала завершите текущий сеанс."
-                );
+                throw new FinanceException("Вы уже вошли в аккаунт. Сначала завершите текущий сеанс.");
             }
 
-            String normalizedLogin = login == null
-                    ? ""
-                    : login.trim();
+            String normalizedLogin = login == null ? "" : login.trim();
 
-            Optional<User> userOptional = normalizedLogin.isEmpty()
-                    ? Optional.empty()
-                    : userRepository.findByLogin(normalizedLogin);
+            Optional<User> userOptional =
+                    normalizedLogin.isEmpty() ? Optional.empty() : userRepository.findByLogin(normalizedLogin);
 
             // Если пользователь не найден, выполняем фиктивное хеширование.
             // Это уменьшает различия во времени ответа при неверном логине.
             if (userOptional.isEmpty()) {
                 performDummyHash(passwordToCheck);
 
-                throw new FinanceException(
-                        "Неверный логин или пароль."
-                );
+                throw new FinanceException("Неверный логин или пароль.");
             }
 
             User user = userOptional.get();
@@ -173,9 +142,7 @@ public class AuthService {
                 // Сравниваем хеши с использованием постоянного по времени
                 // сравнения для одинаковых по длине массивов.
                 if (!MessageDigest.isEqual(storedHash, enteredHash)) {
-                    throw new FinanceException(
-                            "Неверный логин или пароль."
-                    );
+                    throw new FinanceException("Неверный логин или пароль.");
                 }
 
                 currentUser = user;
@@ -216,24 +183,15 @@ public class AuthService {
     // ==================== ХЕШИРОВАНИЕ ПАРОЛЯ ====================
 
     private byte[] hashPassword(char[] password, byte[] salt) {
-        PBEKeySpec keySpec = new PBEKeySpec(
-                password,
-                salt,
-                HASH_ITERATIONS,
-                HASH_LENGTH_BITS
-        );
+        PBEKeySpec keySpec = new PBEKeySpec(password, salt, HASH_ITERATIONS, HASH_LENGTH_BITS);
 
         try {
-            SecretKeyFactory factory =
-                    SecretKeyFactory.getInstance(HASH_ALGORITHM);
+            SecretKeyFactory factory = SecretKeyFactory.getInstance(HASH_ALGORITHM);
 
             return factory.generateSecret(keySpec).getEncoded();
 
         } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
-            throw new IllegalStateException(
-                    "Не удалось выполнить хеширование пароля.",
-                    e
-            );
+            throw new IllegalStateException("Не удалось выполнить хеширование пароля.", e);
 
         } finally {
             keySpec.clearPassword();
@@ -268,10 +226,8 @@ public class AuthService {
         String normalizedLogin = login.trim();
 
         if (!LOGIN_PATTERN.matcher(normalizedLogin).matches()) {
-            throw new FinanceException(
-                    "Логин должен содержать от 3 до 32 символов. " +
-                            "Допустимы буквы, цифры, точка, дефис и подчёркивание."
-            );
+            throw new FinanceException("Логин должен содержать от 3 до 32 символов. "
+                    + "Допустимы буквы, цифры, точка, дефис и подчёркивание.");
         }
 
         return normalizedLogin;
@@ -283,15 +239,11 @@ public class AuthService {
         }
 
         if (password.length < MIN_PASSWORD_LENGTH) {
-            throw new FinanceException(
-                    "Пароль должен содержать не менее 8 символов."
-            );
+            throw new FinanceException("Пароль должен содержать не менее 8 символов.");
         }
 
         if (password.length > MAX_PASSWORD_LENGTH) {
-            throw new FinanceException(
-                    "Пароль не должен превышать 128 символов."
-            );
+            throw new FinanceException("Пароль не должен превышать 128 символов.");
         }
     }
 

@@ -1,4 +1,3 @@
-
 package financehelper.storage;
 
 import com.google.gson.Gson;
@@ -16,7 +15,6 @@ import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
 import financehelper.repository.UserRepository;
 import financehelper.repository.WalletRepository;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -43,17 +41,12 @@ public final class JsonDataStorage {
     public JsonDataStorage(Path filePath) {
 
         if (filePath == null) {
-            throw new IllegalArgumentException(
-                    "Путь к файлу хранилища не указан."
-            );
+            throw new IllegalArgumentException("Путь к файлу хранилища не указан.");
         }
 
         this.filePath = filePath.toAbsolutePath().normalize();
 
-        this.gson = new GsonBuilder()
-                .setPrettyPrinting()
-                .disableHtmlEscaping()
-                .create();
+        this.gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     }
 
     // ==================== ЗАГРУЗКА ДАННЫХ ====================
@@ -69,37 +62,24 @@ public final class JsonDataStorage {
             WalletRepository walletRepository,
             CategoryRepository categoryRepository,
             FinancialOperationRepository operationRepository,
-            BudgetRepository budgetRepository
-    ) throws IOException {
+            BudgetRepository budgetRepository)
+            throws IOException {
 
         validateRepositories(
-                userRepository,
-                walletRepository,
-                categoryRepository,
-                operationRepository,
-                budgetRepository
-        );
+                userRepository, walletRepository, categoryRepository, operationRepository, budgetRepository);
 
         if (!Files.exists(filePath)) {
             return false;
         }
 
         if (!Files.isRegularFile(filePath)) {
-            throw new IOException(
-                    "Путь хранилища не является обычным файлом: "
-                            + filePath
-            );
+            throw new IOException("Путь хранилища не является обычным файлом: " + filePath);
         }
 
-        String json = Files.readString(
-                filePath,
-                StandardCharsets.UTF_8
-        );
+        String json = Files.readString(filePath, StandardCharsets.UTF_8);
 
         if (json.isBlank()) {
-            throw new IOException(
-                    "Файл хранилища пуст: " + filePath
-            );
+            throw new IOException("Файл хранилища пуст: " + filePath);
         }
 
         StorageData data;
@@ -114,16 +94,11 @@ public final class JsonDataStorage {
             data = gson.fromJson(json, StorageData.class);
 
             if (data == null) {
-                throw new IOException(
-                        "Файл хранилища не содержит JSON-объект."
-                );
+                throw new IOException("Файл хранилища не содержит JSON-объект.");
             }
 
             if (data.version != FORMAT_VERSION) {
-                throw new IOException(
-                        "Неподдерживаемая версия файла данных: "
-                                + data.version
-                );
+                throw new IOException("Неподдерживаемая версия файла данных: " + data.version);
             }
 
             // Сначала преобразуем все записи в модели.
@@ -140,11 +115,7 @@ public final class JsonDataStorage {
             budgets = convertBudgets(data.budgets);
 
         } catch (JsonParseException | IllegalArgumentException e) {
-            throw new IOException(
-                    "Не удалось прочитать данные из файла: "
-                            + filePath,
-                    e
-            );
+            throw new IOException("Не удалось прочитать данные из файла: " + filePath, e);
         }
 
         try {
@@ -164,10 +135,7 @@ public final class JsonDataStorage {
 
             // Обычные операции загружаются по одной,
             // переводы восстанавливаются только целыми парами.
-            restoreOperations(
-                    operations,
-                    operationRepository
-            );
+            restoreOperations(operations, operationRepository);
 
             for (Budget budget : budgets) {
                 budgetRepository.save(budget);
@@ -175,10 +143,7 @@ public final class JsonDataStorage {
 
         } catch (RuntimeException e) {
             throw new IOException(
-                    "Не удалось восстановить данные в репозиториях. "
-                            + "Проверьте целостность JSON-файла.",
-                    e
-            );
+                    "Не удалось восстановить данные в репозиториях. " + "Проверьте целостность JSON-файла.", e);
         }
 
         return true;
@@ -191,57 +156,34 @@ public final class JsonDataStorage {
             WalletRepository walletRepository,
             CategoryRepository categoryRepository,
             FinancialOperationRepository operationRepository,
-            BudgetRepository budgetRepository
-    ) throws IOException {
+            BudgetRepository budgetRepository)
+            throws IOException {
 
         validateRepositories(
-                userRepository,
-                walletRepository,
-                categoryRepository,
-                operationRepository,
-                budgetRepository
-        );
+                userRepository, walletRepository, categoryRepository, operationRepository, budgetRepository);
 
         StorageData data = new StorageData();
 
         data.version = FORMAT_VERSION;
 
-        data.users = userRepository.findAll()
-                .stream()
-                .map(UserData::new)
-                .toList();
+        data.users = userRepository.findAll().stream().map(UserData::new).toList();
 
-        data.wallets = walletRepository.findAll()
-                .stream()
-                .map(WalletData::new)
-                .toList();
+        data.wallets = walletRepository.findAll().stream().map(WalletData::new).toList();
 
-        data.categories = categoryRepository.findAll()
-                .stream()
-                .map(CategoryData::new)
-                .toList();
+        data.categories =
+                categoryRepository.findAll().stream().map(CategoryData::new).toList();
 
-        List<FinancialOperation> allOperations =
-                operationRepository.findAll();
+        List<FinancialOperation> allOperations = operationRepository.findAll();
 
         try {
             TransferIntegrityValidator.validateAll(allOperations);
         } catch (IllegalArgumentException e) {
-            throw new IOException(
-                    "Нельзя сохранить хранилище: "
-                            + "обнаружена повреждённая пара переводов.",
-                    e
-            );
+            throw new IOException("Нельзя сохранить хранилище: " + "обнаружена повреждённая пара переводов.", e);
         }
 
-        data.operations = allOperations.stream()
-                .map(OperationData::new)
-                .toList();
+        data.operations = allOperations.stream().map(OperationData::new).toList();
 
-        data.budgets = budgetRepository.findAll()
-                .stream()
-                .map(BudgetData::new)
-                .toList();
+        data.budgets = budgetRepository.findAll().stream().map(BudgetData::new).toList();
 
         String json = gson.toJson(data);
 
@@ -249,11 +191,7 @@ public final class JsonDataStorage {
 
         Files.createDirectories(parent);
 
-        Path temporaryFile = Files.createTempFile(
-                parent,
-                "financehelper-",
-                ".tmp"
-        );
+        Path temporaryFile = Files.createTempFile(parent, "financehelper-", ".tmp");
 
         boolean moved = false;
 
@@ -263,23 +201,14 @@ public final class JsonDataStorage {
                     json,
                     StandardCharsets.UTF_8,
                     StandardOpenOption.WRITE,
-                    StandardOpenOption.TRUNCATE_EXISTING
-            );
+                    StandardOpenOption.TRUNCATE_EXISTING);
 
             try {
                 Files.move(
-                        temporaryFile,
-                        filePath,
-                        StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
+                        temporaryFile, filePath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 
             } catch (AtomicMoveNotSupportedException e) {
-                Files.move(
-                        temporaryFile,
-                        filePath,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
+                Files.move(temporaryFile, filePath, StandardCopyOption.REPLACE_EXISTING);
             }
 
             moved = true;
@@ -300,25 +229,14 @@ public final class JsonDataStorage {
         for (UserData record : safeList(records)) {
 
             if (record == null) {
-                throw new IllegalArgumentException(
-                        "Запись пользователя не может быть пустой."
-                );
+                throw new IllegalArgumentException("Запись пользователя не может быть пустой.");
             }
 
-            byte[] passwordHash = Base64.getDecoder()
-                    .decode(record.passwordHash);
+            byte[] passwordHash = Base64.getDecoder().decode(record.passwordHash);
 
-            byte[] passwordSalt = Base64.getDecoder()
-                    .decode(record.passwordSalt);
+            byte[] passwordSalt = Base64.getDecoder().decode(record.passwordSalt);
 
-            result.add(
-                    new User(
-                            record.id,
-                            record.login,
-                            passwordHash,
-                            passwordSalt
-                    )
-            );
+            result.add(new User(record.id, record.login, passwordHash, passwordSalt));
         }
 
         return result;
@@ -333,18 +251,10 @@ public final class JsonDataStorage {
         for (WalletData record : safeList(records)) {
 
             if (record == null) {
-                throw new IllegalArgumentException(
-                        "Запись кошелька не может быть пустой."
-                );
+                throw new IllegalArgumentException("Запись кошелька не может быть пустой.");
             }
 
-            result.add(
-                    new Wallet(
-                            record.id,
-                            record.ownerUserId,
-                            LocalDateTime.parse(record.createdAt)
-                    )
-            );
+            result.add(new Wallet(record.id, record.ownerUserId, LocalDateTime.parse(record.createdAt)));
         }
 
         return result;
@@ -352,27 +262,16 @@ public final class JsonDataStorage {
 
     // ==================== ПРЕОБРАЗОВАНИЕ КАТЕГОРИЙ ====================
 
-    private List<Category> convertCategories(
-            List<CategoryData> records
-    ) {
+    private List<Category> convertCategories(List<CategoryData> records) {
         List<Category> result = new ArrayList<>();
 
         for (CategoryData record : safeList(records)) {
 
             if (record == null) {
-                throw new IllegalArgumentException(
-                        "Запись категории не может быть пустой."
-                );
+                throw new IllegalArgumentException("Запись категории не может быть пустой.");
             }
 
-            result.add(
-                    new Category(
-                            record.id,
-                            record.name,
-                            OperationType.valueOf(record.type),
-                            record.ownerUserId
-                    )
-            );
+            result.add(new Category(record.id, record.name, OperationType.valueOf(record.type), record.ownerUserId));
         }
 
         return result;
@@ -380,30 +279,23 @@ public final class JsonDataStorage {
 
     // ==================== ПРЕОБРАЗОВАНИЕ ОПЕРАЦИЙ ====================
 
-    private List<FinancialOperation> convertOperations(
-            List<OperationData> records
-    ) {
+    private List<FinancialOperation> convertOperations(List<OperationData> records) {
         List<FinancialOperation> result = new ArrayList<>();
 
         for (OperationData record : safeList(records)) {
 
             if (record == null) {
-                throw new IllegalArgumentException(
-                        "Запись операции не может быть пустой."
-                );
+                throw new IllegalArgumentException("Запись операции не может быть пустой.");
             }
 
-            result.add(
-                    new FinancialOperation(
-                            record.id,
-                            record.walletId,
-                            LocalDateTime.parse(record.createdAt),
-                            new BigDecimal(record.amount),
-                            OperationType.valueOf(record.type),
-                            record.categoryId,
-                            record.transferId
-                    )
-            );
+            result.add(new FinancialOperation(
+                    record.id,
+                    record.walletId,
+                    LocalDateTime.parse(record.createdAt),
+                    new BigDecimal(record.amount),
+                    OperationType.valueOf(record.type),
+                    record.categoryId,
+                    record.transferId));
         }
 
         return result;
@@ -421,20 +313,14 @@ public final class JsonDataStorage {
      * TransferIntegrityValidator.validateAll().
      */
     private void restoreOperations(
-            List<FinancialOperation> operations,
-            FinancialOperationRepository operationRepository
-    ) {
-        Map<Long, List<FinancialOperation>> transferGroups =
-                new LinkedHashMap<>();
+            List<FinancialOperation> operations, FinancialOperationRepository operationRepository) {
+        Map<Long, List<FinancialOperation>> transferGroups = new LinkedHashMap<>();
 
         for (FinancialOperation operation : operations) {
 
             if (operation.isTransfer()) {
                 transferGroups
-                        .computeIfAbsent(
-                                operation.getTransferId(),
-                                ignored -> new ArrayList<>()
-                        )
+                        .computeIfAbsent(operation.getTransferId(), ignored -> new ArrayList<>())
                         .add(operation);
 
             } else {
@@ -442,29 +328,21 @@ public final class JsonDataStorage {
             }
         }
 
-        for (Map.Entry<Long, List<FinancialOperation>> entry
-                : transferGroups.entrySet()) {
+        for (Map.Entry<Long, List<FinancialOperation>> entry : transferGroups.entrySet()) {
 
             List<FinancialOperation> pair = entry.getValue();
 
             FinancialOperation expense = pair.stream()
-                    .filter(operation ->
-                            operation.getType() == OperationType.EXPENSE
-                    )
+                    .filter(operation -> operation.getType() == OperationType.EXPENSE)
                     .findFirst()
                     .orElseThrow();
 
             FinancialOperation income = pair.stream()
-                    .filter(operation ->
-                            operation.getType() == OperationType.INCOME
-                    )
+                    .filter(operation -> operation.getType() == OperationType.INCOME)
                     .findFirst()
                     .orElseThrow();
 
-            operationRepository.saveTransferPair(
-                    expense,
-                    income
-            );
+            operationRepository.saveTransferPair(expense, income);
         }
     }
 
@@ -477,20 +355,15 @@ public final class JsonDataStorage {
         for (BudgetData record : safeList(records)) {
 
             if (record == null) {
-                throw new IllegalArgumentException(
-                        "Запись бюджета не может быть пустой."
-                );
+                throw new IllegalArgumentException("Запись бюджета не может быть пустой.");
             }
 
-            result.add(
-                    new Budget(
-                            record.id,
-                            record.ownerUserId,
-                            record.categoryId,
-                            new BigDecimal(record.amount),
-                            YearMonth.parse(record.period)
-                    )
-            );
+            result.add(new Budget(
+                    record.id,
+                    record.ownerUserId,
+                    record.categoryId,
+                    new BigDecimal(record.amount),
+                    YearMonth.parse(record.period)));
         }
 
         return result;
@@ -499,9 +372,7 @@ public final class JsonDataStorage {
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
 
     private <T> List<T> safeList(List<T> records) {
-        return records == null
-                ? List.of()
-                : records;
+        return records == null ? List.of() : records;
     }
 
     private void validateRepositories(
@@ -509,16 +380,13 @@ public final class JsonDataStorage {
             WalletRepository walletRepository,
             CategoryRepository categoryRepository,
             FinancialOperationRepository operationRepository,
-            BudgetRepository budgetRepository
-    ) {
+            BudgetRepository budgetRepository) {
         if (userRepository == null
                 || walletRepository == null
                 || categoryRepository == null
                 || operationRepository == null
                 || budgetRepository == null) {
-            throw new IllegalArgumentException(
-                    "Репозитории хранилища не должны быть пустыми."
-            );
+            throw new IllegalArgumentException("Репозитории хранилища не должны быть пустыми.");
         }
     }
 
@@ -542,18 +410,15 @@ public final class JsonDataStorage {
         private String passwordHash;
         private String passwordSalt;
 
-        private UserData() {
-        }
+        private UserData() {}
 
         private UserData(User user) {
             id = user.getId();
             login = user.getLogin();
 
-            passwordHash = Base64.getEncoder()
-                    .encodeToString(user.getPasswordHash());
+            passwordHash = Base64.getEncoder().encodeToString(user.getPasswordHash());
 
-            passwordSalt = Base64.getEncoder()
-                    .encodeToString(user.getPasswordSalt());
+            passwordSalt = Base64.getEncoder().encodeToString(user.getPasswordSalt());
         }
     }
 
@@ -563,8 +428,7 @@ public final class JsonDataStorage {
         private long ownerUserId;
         private String createdAt;
 
-        private WalletData() {
-        }
+        private WalletData() {}
 
         private WalletData(Wallet wallet) {
             id = wallet.getId();
@@ -580,8 +444,7 @@ public final class JsonDataStorage {
         private String type;
         private long ownerUserId;
 
-        private CategoryData() {
-        }
+        private CategoryData() {}
 
         private CategoryData(Category category) {
             id = category.getId();
@@ -601,8 +464,7 @@ public final class JsonDataStorage {
         private long categoryId;
         private long transferId;
 
-        private OperationData() {
-        }
+        private OperationData() {}
 
         private OperationData(FinancialOperation operation) {
             id = operation.getId();
@@ -623,8 +485,7 @@ public final class JsonDataStorage {
         private String amount;
         private String period;
 
-        private BudgetData() {
-        }
+        private BudgetData() {}
 
         private BudgetData(Budget budget) {
             id = budget.getId();

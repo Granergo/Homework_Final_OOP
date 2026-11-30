@@ -1,0 +1,58 @@
+
+name: FinanceHelper CI
+
+on:
+  push:
+    branches:
+      - master
+
+  pull_request:
+    branches:
+      - master
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test (Java 17)
+
+    runs-on: ubuntu-latest
+
+    steps:
+      # Получение исходного кода.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Установка JDK 17 и кэширование зависимостей Maven.
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # Информация об окружении сборки.
+      - name: Display Java and Maven versions
+        run: |
+          java --version
+          mvn --version
+
+      # Компиляция, тестирование, форматирование и упаковка.
+      - name: Build and verify project
+        run: mvn --batch-mode --no-transfer-progress clean verify
+
+      # Публикация исполняемого JAR в артефактах workflow.
+      - name: Upload executable JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: finance-helper
+          path: target/finance-helper-1.0-SNAPSHOT.jar
+          if-no-files-found: error
+          retention-days: 14

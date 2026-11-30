@@ -1,4 +1,3 @@
 package financehelper.storage;
 
-public class WalletStorage {
-}
+public class WalletStorage {}

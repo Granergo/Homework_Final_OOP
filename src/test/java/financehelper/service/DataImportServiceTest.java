@@ -1,5 +1,9 @@
 package financehelper.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import financehelper.exception.FinanceException;
 import financehelper.model.Budget;
 import financehelper.model.Category;
@@ -11,10 +15,6 @@ import financehelper.repository.memory.InMemoryBudgetRepository;
 import financehelper.repository.memory.InMemoryCategoryRepository;
 import financehelper.repository.memory.InMemoryFinancialOperationRepository;
 import financehelper.repository.memory.InMemoryWalletRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -23,10 +23,9 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class DataImportServiceTest {
 
@@ -56,37 +55,17 @@ class DataImportServiceTest {
 
         walletRepository = new InMemoryWalletRepository();
         categoryRepository = new InMemoryCategoryRepository();
-        operationRepository =
-                new InMemoryFinancialOperationRepository();
+        operationRepository = new InMemoryFinancialOperationRepository();
 
         this.budgetRepository = budgetRepository;
 
-        walletRepository.save(
-                new Wallet(
-                        WALLET_ID,
-                        USER_ID,
-                        LocalDateTime.of(2026, 1, 1, 10, 0)
-                )
-        );
+        walletRepository.save(new Wallet(WALLET_ID, USER_ID, LocalDateTime.of(2026, 1, 1, 10, 0)));
 
-        categoryService = new CategoryService(
-                categoryRepository,
-                operationRepository,
-                budgetRepository
-        );
+        categoryService = new CategoryService(categoryRepository, operationRepository, budgetRepository);
 
-        financeService = new FinanceService(
-                walletRepository,
-                operationRepository,
-                categoryRepository
-        );
+        financeService = new FinanceService(walletRepository, operationRepository, categoryRepository);
 
-        budgetService = new BudgetService(
-                budgetRepository,
-                categoryRepository,
-                operationRepository,
-                walletRepository
-        );
+        budgetService = new BudgetService(budgetRepository, categoryRepository, operationRepository, walletRepository);
 
         importService = new DataImportService(
                 categoryService,
@@ -95,23 +74,19 @@ class DataImportServiceTest {
                 categoryRepository,
                 operationRepository,
                 walletRepository,
-                budgetRepository
-        );
+                budgetRepository);
     }
 
     // ==================== ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР ====================
 
     @Test
-    void prepareImportShouldBuildPreviewWithoutChangingRepositories()
-            throws IOException {
+    void prepareImportShouldBuildPreviewWithoutChangingRepositories() throws IOException {
 
         Path file = writeBackup(createBackup());
 
-        DataImportService.PreparedImport prepared =
-                importService.prepareImport(USER_ID, file);
+        DataImportService.PreparedImport prepared = importService.prepareImport(USER_ID, file);
 
-        DataImportService.ImportPreview preview =
-                prepared.preview();
+        DataImportService.ImportPreview preview = prepared.preview();
 
         assertEquals(1, preview.categoriesToCreate());
         assertEquals(2, preview.categoriesToReuse());
@@ -131,16 +106,13 @@ class DataImportServiceTest {
     // ==================== УСПЕШНЫЙ ИМПОРТ ====================
 
     @Test
-    void importShouldCreateCategoriesOperationsAndBudgets()
-            throws IOException {
+    void importShouldCreateCategoriesOperationsAndBudgets() throws IOException {
 
         Path file = writeBackup(createBackup());
 
-        DataImportService.PreparedImport prepared =
-                importService.prepareImport(USER_ID, file);
+        DataImportService.PreparedImport prepared = importService.prepareImport(USER_ID, file);
 
-        DataImportService.ImportResult result =
-                importService.importPrepared(prepared);
+        DataImportService.ImportResult result = importService.importPrepared(prepared);
 
         assertEquals(1, result.categoriesCreated());
         assertEquals(2, result.operationsImported());
@@ -152,80 +124,49 @@ class DataImportServiceTest {
         assertEquals(2, operationRepository.findAll().size());
         assertEquals(1, budgetRepository.findAll().size());
 
-        Category importedCategory =
-                categoryRepository.findAvailableForUser(USER_ID)
-                        .stream()
-                        .filter(category ->
-                                category.getName().equals("Медицина")
-                        )
-                        .findFirst()
-                        .orElseThrow();
+        Category importedCategory = categoryRepository.findAvailableForUser(USER_ID).stream()
+                .filter(category -> category.getName().equals("Медицина"))
+                .findFirst()
+                .orElseThrow();
 
         assertEquals(USER_ID, importedCategory.getOwnerUserId());
 
-        assertEquals(
-                OperationType.EXPENSE,
-                importedCategory.getType()
-        );
+        assertEquals(OperationType.EXPENSE, importedCategory.getType());
 
-        FinancialOperation importedExpense =
-                operationRepository.findAll()
-                        .stream()
-                        .filter(operation ->
-                                operation.getType() == OperationType.EXPENSE
-                        )
-                        .findFirst()
-                        .orElseThrow();
+        FinancialOperation importedExpense = operationRepository.findAll().stream()
+                .filter(operation -> operation.getType() == OperationType.EXPENSE)
+                .findFirst()
+                .orElseThrow();
 
-        assertEquals(
-                LocalDateTime.of(2026, 11, 1, 10, 0),
-                importedExpense.getCreatedAt()
-        );
+        assertEquals(LocalDateTime.of(2026, 11, 1, 10, 0), importedExpense.getCreatedAt());
 
-        assertEquals(
-                new BigDecimal("125.50"),
-                importedExpense.getAmount()
-        );
+        assertEquals(new BigDecimal("125.50"), importedExpense.getAmount());
 
-        assertEquals(
-                importedCategory.getId(),
-                importedExpense.getCategoryId()
-        );
+        assertEquals(importedCategory.getId(), importedExpense.getCategoryId());
 
-        Budget importedBudget =
-                budgetRepository.findAll().get(0);
+        Budget importedBudget = budgetRepository.findAll().get(0);
 
         assertEquals(USER_ID, importedBudget.getOwnerUserId());
 
-        assertEquals(
-                new BigDecimal("30000"),
-                importedBudget.getAmount()
-        );
+        assertEquals(new BigDecimal("30000"), importedBudget.getAmount());
 
-        assertEquals(
-                YearMonth.of(2026, 11),
-                importedBudget.getPeriod()
-        );
+        assertEquals(YearMonth.of(2026, 11), importedBudget.getPeriod());
     }
 
     // ==================== ЗАЩИТА ОТ ПОВТОРНОГО ИМПОРТА ====================
 
     @Test
-    void importShouldSkipRecordsWhenSameBackupIsImportedAgain()
-            throws IOException {
+    void importShouldSkipRecordsWhenSameBackupIsImportedAgain() throws IOException {
 
         Path file = writeBackup(createBackup());
 
-        DataImportService.PreparedImport first =
-                importService.prepareImport(USER_ID, file);
+        DataImportService.PreparedImport first = importService.prepareImport(USER_ID, file);
 
         importService.importPrepared(first);
 
-        DataImportService.PreparedImport second =
-                importService.prepareImport(USER_ID, file);
+        DataImportService.PreparedImport second = importService.prepareImport(USER_ID, file);
 
-        DataImportService.ImportPreview preview =
-                second.preview();
+        DataImportService.ImportPreview preview = second.preview();
 
         assertEquals(0, preview.categoriesToCreate());
         assertEquals(3, preview.categoriesToReuse());
@@ -236,8 +177,7 @@ class DataImportServiceTest {
         assertEquals(0, preview.budgetsToImport());
         assertEquals(1, preview.budgetsAlreadyPresent());
 
-        DataImportService.ImportResult result =
-                importService.importPrepared(second);
+        DataImportService.ImportResult result = importService.importPrepared(second);
 
         assertEquals(0, result.categoriesCreated());
         assertEquals(0, result.operationsImported());
@@ -252,24 +192,15 @@ class DataImportServiceTest {
     }
 
     @Test
-    void importShouldRecognizeSameDataWithDifferentExportTimestamp()
-            throws IOException {
+    void importShouldRecognizeSameDataWithDifferentExportTimestamp() throws IOException {
 
-        Path firstFile = writeBackup(
-                createBackup("2026-11-30T10:00:00")
-        );
+        Path firstFile = writeBackup(createBackup("2026-11-30T10:00:00"));
 
-        importService.importPrepared(
-                importService.prepareImport(USER_ID, firstFile)
-        );
+        importService.importPrepared(importService.prepareImport(USER_ID, firstFile));
 
-        Path secondFile = writeBackup(
-                createBackup("2026-12-01T12:00:00"),
-                "second-backup.json"
-        );
+        Path secondFile = writeBackup(createBackup("2026-12-01T12:00:00"), "second-backup.json");
 
-        DataImportService.PreparedImport prepared =
-                importService.prepareImport(USER_ID, secondFile);
+        DataImportService.PreparedImport prepared = importService.prepareImport(USER_ID, secondFile);
 
         assertEquals(0, prepared.preview().operationsToImport());
         assertEquals(2, prepared.preview().operationsAlreadyPresent());
@@ -277,8 +208,7 @@ class DataImportServiceTest {
         assertEquals(0, prepared.preview().budgetsToImport());
         assertEquals(1, prepared.preview().budgetsAlreadyPresent());
 
-        DataImportService.ImportResult result =
-                importService.importPrepared(prepared);
+        DataImportService.ImportResult result = importService.importPrepared(prepared);
 
         assertEquals(0, result.operationsImported());
         assertEquals(2, result.operationsSkipped());
@@ -290,26 +220,17 @@ class DataImportServiceTest {
     // ==================== ПРОВЕРКА ИЗМЕНЕНИЯ ФАЙЛА ====================
 
     @Test
-    void importShouldRejectFileChangedAfterPreview()
-            throws IOException {
+    void importShouldRejectFileChangedAfterPreview() throws IOException {
 
         Path file = writeBackup(createBackup());
 
-        DataImportService.PreparedImport prepared =
-                importService.prepareImport(USER_ID, file);
+        DataImportService.PreparedImport prepared = importService.prepareImport(USER_ID, file);
 
-        String changedContent = createBackup()
-                .replace(
-                        "\"125.50\"",
-                        "\"126.50\""
-                );
+        String changedContent = createBackup().replace("\"125.50\"", "\"126.50\"");
 
         Files.writeString(file, changedContent);
 
-        assertThrows(
-                FinanceException.class,
-                () -> importService.importPrepared(prepared)
-        );
+        assertThrows(FinanceException.class, () -> importService.importPrepared(prepared));
 
         assertEquals(8, categoryRepository.findAll().size());
         assertTrue(operationRepository.findAll().isEmpty());
@@ -319,54 +240,29 @@ class DataImportServiceTest {
     // ==================== СОПОСТАВЛЕНИЕ ОПЕРАЦИЙ ====================
 
     @Test
-    void prepareImportShouldRecognizeExistingOperation()
-            throws IOException {
+    void prepareImportShouldRecognizeExistingOperation() throws IOException {
 
-        financeService.addIncome(
-                WALLET_ID,
-                new BigDecimal("100000"),
-                5
-        );
+        financeService.addIncome(WALLET_ID, new BigDecimal("100000"), 5);
 
-        FinancialOperation current =
-                operationRepository.findAll().get(0);
+        FinancialOperation current = operationRepository.findAll().get(0);
 
-        operationRepository.update(
-                new FinancialOperation(
-                        current.getId(),
-                        current.getWalletId(),
-                        LocalDateTime.of(
-                                2026,
-                                11,
-                                30,
-                                20,
-                                56,
-                                14,
-                                665459300
-                        ),
-                        current.getAmount(),
-                        current.getType(),
-                        current.getCategoryId()
-                )
-        );
+        operationRepository.update(new FinancialOperation(
+                current.getId(),
+                current.getWalletId(),
+                LocalDateTime.of(2026, 11, 30, 20, 56, 14, 665459300),
+                current.getAmount(),
+                current.getType(),
+                current.getCategoryId()));
 
         Path file = writeBackup(createBackup());
 
-        DataImportService.PreparedImport prepared =
-                importService.prepareImport(USER_ID, file);
+        DataImportService.PreparedImport prepared = importService.prepareImport(USER_ID, file);
 
-        assertEquals(
-                1,
-                prepared.preview().operationsAlreadyPresent()
-        );
+        assertEquals(1, prepared.preview().operationsAlreadyPresent());
 
-        assertEquals(
-                1,
-                prepared.preview().operationsToImport()
-        );
+        assertEquals(1, prepared.preview().operationsToImport());
 
-        DataImportService.ImportResult result =
-                importService.importPrepared(prepared);
+        DataImportService.ImportResult result = importService.importPrepared(prepared);
 
         assertEquals(1, result.operationsSkipped());
         assertEquals(1, result.operationsImported());
@@ -376,22 +272,13 @@ class DataImportServiceTest {
     // ==================== КОНФЛИКТЫ БЮДЖЕТОВ ====================
 
     @Test
-    void prepareImportShouldRejectBudgetWithDifferentExistingLimit()
-            throws IOException {
+    void prepareImportShouldRejectBudgetWithDifferentExistingLimit() throws IOException {
 
-        budgetService.createBudget(
-                USER_ID,
-                1,
-                new BigDecimal("10000"),
-                YearMonth.of(2026, 11)
-        );
+        budgetService.createBudget(USER_ID, 1, new BigDecimal("10000"), YearMonth.of(2026, 11));
 
         Path file = writeBackup(createBackup());
 
-        assertThrows(
-                FinanceException.class,
-                () -> importService.prepareImport(USER_ID, file)
-        );
+        assertThrows(FinanceException.class, () -> importService.prepareImport(USER_ID, file));
 
         assertEquals(8, categoryRepository.findAll().size());
         assertTrue(operationRepository.findAll().isEmpty());
@@ -401,29 +288,20 @@ class DataImportServiceTest {
     // ==================== ПРОВЕРКА ЦЕЛОСТНОСТИ ====================
 
     @Test
-    void prepareImportShouldRejectUnsupportedVersion()
-            throws IOException {
+    void prepareImportShouldRejectUnsupportedVersion() throws IOException {
 
-        String invalidBackup = createBackup()
-                .replace(
-                        "\"version\": 1",
-                        "\"version\": 2"
-                );
+        String invalidBackup = createBackup().replace("\"version\": 1", "\"version\": 2");
 
         Path file = writeBackup(invalidBackup);
 
-        assertThrows(
-                FinanceException.class,
-                () -> importService.prepareImport(USER_ID, file)
-        );
+        assertThrows(FinanceException.class, () -> importService.prepareImport(USER_ID, file));
 
         assertEquals(8, categoryRepository.findAll().size());
         assertTrue(operationRepository.findAll().isEmpty());
     }
 
     @Test
-    void prepareImportShouldRejectOperationWithWrongCategoryType()
-            throws IOException {
+    void prepareImportShouldRejectOperationWithWrongCategoryType() throws IOException {
 
         String backup = createBackup();
 
@@ -431,58 +309,38 @@ class DataImportServiceTest {
 
         String beforeOperations = backup.substring(0, operationsIndex);
 
-        String operationsPart = backup.substring(operationsIndex)
-                .replaceFirst(
-                        "\"type\": \"EXPENSE\"",
-                        "\"type\": \"INCOME\""
-                );
+        String operationsPart =
+                backup.substring(operationsIndex).replaceFirst("\"type\": \"EXPENSE\"", "\"type\": \"INCOME\"");
 
-        Path file = writeBackup(
-                beforeOperations + operationsPart
-        );
+        Path file = writeBackup(beforeOperations + operationsPart);
 
-        assertThrows(
-                FinanceException.class,
-                () -> importService.prepareImport(USER_ID, file)
-        );
+        assertThrows(FinanceException.class, () -> importService.prepareImport(USER_ID, file));
 
         assertTrue(operationRepository.findAll().isEmpty());
     }
 
     @Test
-    void prepareImportShouldRejectInvalidJson()
-            throws IOException {
+    void prepareImportShouldRejectInvalidJson() throws IOException {
 
-        Path file = writeBackup(
-                "{ this is not valid json"
-        );
+        Path file = writeBackup("{ this is not valid json");
 
-        assertThrows(
-                IOException.class,
-                () -> importService.prepareImport(USER_ID, file)
-        );
+        assertThrows(IOException.class, () -> importService.prepareImport(USER_ID, file));
     }
 
     // ==================== ОТКАТ ПРИ ОШИБКЕ ====================
 
     @Test
-    void importShouldRollbackCategoriesAndOperationsWhenBudgetSaveFails()
-            throws IOException {
+    void importShouldRollbackCategoriesAndOperationsWhenBudgetSaveFails() throws IOException {
 
-        FailingBudgetRepository failingRepository =
-                new FailingBudgetRepository();
+        FailingBudgetRepository failingRepository = new FailingBudgetRepository();
 
         initializeServices(failingRepository);
 
         Path file = writeBackup(createBackup());
 
-        DataImportService.PreparedImport prepared =
-                importService.prepareImport(USER_ID, file);
+        DataImportService.PreparedImport prepared = importService.prepareImport(USER_ID, file);
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> importService.importPrepared(prepared)
-        );
+        assertThrows(IllegalStateException.class, () -> importService.importPrepared(prepared));
 
         // Категория и операции, добавленные до сбоя,
         // должны быть удалены.
@@ -553,10 +411,7 @@ class DataImportServiceTest {
         return writeBackup(content, "backup.json");
     }
 
-    private Path writeBackup(
-            String content,
-            String fileName
-    ) throws IOException {
+    private Path writeBackup(String content, String fileName) throws IOException {
 
         Path file = temporaryDirectory.resolve(fileName);
 
@@ -567,17 +422,13 @@ class DataImportServiceTest {
 
     // ==================== ТЕСТОВЫЙ РЕПОЗИТОРИЙ ====================
 
-    private static final class FailingBudgetRepository
-            implements BudgetRepository {
+    private static final class FailingBudgetRepository implements BudgetRepository {
 
-        private final InMemoryBudgetRepository delegate =
-                new InMemoryBudgetRepository();
+        private final InMemoryBudgetRepository delegate = new InMemoryBudgetRepository();
 
         @Override
         public void save(Budget budget) {
-            throw new IllegalStateException(
-                    "Искусственная ошибка сохранения бюджета."
-            );
+            throw new IllegalStateException("Искусственная ошибка сохранения бюджета.");
         }
 
         @Override
@@ -591,28 +442,14 @@ class DataImportServiceTest {
         }
 
         @Override
-        public Optional<Budget>
-        findByOwnerUserIdAndCategoryIdAndPeriod(
-                long ownerUserId,
-                long categoryId,
-                YearMonth period
-        ) {
-            return delegate.findByOwnerUserIdAndCategoryIdAndPeriod(
-                    ownerUserId,
-                    categoryId,
-                    period
-            );
+        public Optional<Budget> findByOwnerUserIdAndCategoryIdAndPeriod(
+                long ownerUserId, long categoryId, YearMonth period) {
+            return delegate.findByOwnerUserIdAndCategoryIdAndPeriod(ownerUserId, categoryId, period);
         }
 
         @Override
-        public List<Budget> findByOwnerUserIdAndPeriod(
-                long ownerUserId,
-                YearMonth period
-        ) {
-            return delegate.findByOwnerUserIdAndPeriod(
-                    ownerUserId,
-                    period
-            );
+        public List<Budget> findByOwnerUserIdAndPeriod(long ownerUserId, YearMonth period) {
+            return delegate.findByOwnerUserIdAndPeriod(ownerUserId, period);
         }
 
         @Override

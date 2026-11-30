@@ -1,4 +1,3 @@
-
 package financehelper.app;
 
 import financehelper.exception.FinanceException;
@@ -34,7 +33,6 @@ import financehelper.ui.DataExchangeConsoleController;
 import financehelper.ui.NotificationConsoleController;
 import financehelper.ui.StatisticsConsoleController;
 import financehelper.ui.TransferConsoleController;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
@@ -44,8 +42,7 @@ import java.util.Scanner;
 
 public final class Main {
 
-    private Main() {
-    }
+    private Main() {}
 
     public static void main(String[] args) {
 
@@ -57,168 +54,91 @@ public final class Main {
 
             // ==================== СОЗДАНИЕ РЕПОЗИТОРИЕВ ====================
 
-            UserRepository userRepository =
-                    new InMemoryUserRepository();
+            UserRepository userRepository = new InMemoryUserRepository();
 
-            WalletRepository walletRepository =
-                    new InMemoryWalletRepository();
+            WalletRepository walletRepository = new InMemoryWalletRepository();
 
-            FinancialOperationRepository operationRepository =
-                    new InMemoryFinancialOperationRepository();
+            FinancialOperationRepository operationRepository = new InMemoryFinancialOperationRepository();
 
-            CategoryRepository categoryRepository =
-                    new InMemoryCategoryRepository();
+            CategoryRepository categoryRepository = new InMemoryCategoryRepository();
 
-            BudgetRepository budgetRepository =
-                    new InMemoryBudgetRepository();
+            BudgetRepository budgetRepository = new InMemoryBudgetRepository();
 
             // ==================== ЗАГРУЗКА СОХРАНЁННЫХ ДАННЫХ ====================
 
-            JsonDataStorage dataStorage =
-                    new JsonDataStorage(
-                            Path.of("data", "financehelper.json")
-                    );
+            JsonDataStorage dataStorage = new JsonDataStorage(Path.of("data", "financehelper.json"));
 
             try {
                 boolean loaded = dataStorage.load(
-                        userRepository,
-                        walletRepository,
-                        categoryRepository,
-                        operationRepository,
-                        budgetRepository
-                );
+                        userRepository, walletRepository, categoryRepository, operationRepository, budgetRepository);
 
                 if (loaded) {
-                    menu.showInformation(
-                            "Сохранённые данные успешно загружены."
-                    );
+                    menu.showInformation("Сохранённые данные успешно загружены.");
                 } else {
-                    menu.showInformation(
-                            "Файл сохранённых данных не найден. "
-                                    + "Будет создано новое хранилище."
-                    );
+                    menu.showInformation("Файл сохранённых данных не найден. " + "Будет создано новое хранилище.");
                 }
 
             } catch (IOException e) {
-                menu.showError(
-                        "Не удалось загрузить сохранённые данные.\n"
-                                + "Приложение не будет запущено, "
-                                + "чтобы не перезаписать существующее хранилище.\n"
-                                + "Причина: " + e.getMessage()
-                );
+                menu.showError("Не удалось загрузить сохранённые данные.\n"
+                        + "Приложение не будет запущено, "
+                        + "чтобы не перезаписать существующее хранилище.\n"
+                        + "Причина: " + e.getMessage());
 
                 return;
             }
 
             // ==================== СОЗДАНИЕ СЕРВИСОВ ====================
 
-            AuthService authService =
-                    new AuthService(userRepository);
+            AuthService authService = new AuthService(userRepository);
 
-            WalletService walletService =
-                    new WalletService(walletRepository);
+            WalletService walletService = new WalletService(walletRepository);
 
             CategoryService categoryService =
-                    new CategoryService(
-                            categoryRepository,
-                            operationRepository,
-                            budgetRepository
-                    );
+                    new CategoryService(categoryRepository, operationRepository, budgetRepository);
 
             FinanceService financeService =
-                    new FinanceService(
-                            walletRepository,
-                            operationRepository,
-                            categoryRepository
-                    );
+                    new FinanceService(walletRepository, operationRepository, categoryRepository);
 
             BudgetService budgetService =
-                    new BudgetService(
-                            budgetRepository,
-                            categoryRepository,
-                            operationRepository,
-                            walletRepository
-                    );
+                    new BudgetService(budgetRepository, categoryRepository, operationRepository, walletRepository);
 
             NotificationService notificationService =
-                    new NotificationService(
-                            walletService,
-                            financeService,
-                            budgetService
-                    );
+                    new NotificationService(walletService, financeService, budgetService);
 
             NotificationConsoleController notificationController =
-                    new NotificationConsoleController(
-                            menu,
-                            notificationService
-                    );
+                    new NotificationConsoleController(menu, notificationService);
 
             StatisticsService statisticsService =
-                    new StatisticsService(
-                            operationRepository,
-                            categoryRepository,
-                            walletRepository
-                    );
+                    new StatisticsService(operationRepository, categoryRepository, walletRepository);
 
             DataExportService dataExportService =
-                    new DataExportService(
-                            operationRepository,
-                            categoryRepository,
-                            walletRepository,
-                            budgetRepository
-                    );
+                    new DataExportService(operationRepository, categoryRepository, walletRepository, budgetRepository);
 
-            DataImportService dataImportService =
-                    new DataImportService(
-                            categoryService,
-                            financeService,
-                            budgetService,
-                            categoryRepository,
-                            operationRepository,
-                            walletRepository,
-                            budgetRepository
-                    );
+            DataImportService dataImportService = new DataImportService(
+                    categoryService,
+                    financeService,
+                    budgetService,
+                    categoryRepository,
+                    operationRepository,
+                    walletRepository,
+                    budgetRepository);
 
             TransferService transferService =
-                    new TransferService(
-                            userRepository,
-                            walletService,
-                            financeService,
-                            categoryRepository
-                    );
+                    new TransferService(userRepository, walletService, financeService, categoryRepository);
 
             // ==================== СОЗДАНИЕ КОНТРОЛЛЕРОВ ====================
 
             BudgetConsoleController budgetController =
-                    new BudgetConsoleController(
-                            scanner,
-                            menu,
-                            categoryService,
-                            budgetService
-                    );
+                    new BudgetConsoleController(scanner, menu, categoryService, budgetService);
 
             StatisticsConsoleController statisticsController =
-                    new StatisticsConsoleController(
-                            scanner,
-                            menu,
-                            categoryService,
-                            statisticsService
-                    );
+                    new StatisticsConsoleController(scanner, menu, categoryService, statisticsService);
 
             DataExchangeConsoleController dataExchangeController =
-                    new DataExchangeConsoleController(
-                            scanner,
-                            menu,
-                            dataExportService,
-                            dataImportService
-                    );
+                    new DataExchangeConsoleController(scanner, menu, dataExportService, dataImportService);
 
             TransferConsoleController transferController =
-                    new TransferConsoleController(
-                            menu,
-                            transferService,
-                            notificationController
-                    );
+                    new TransferConsoleController(menu, transferService, notificationController);
 
             // ==================== ГЛАВНЫЙ ЦИКЛ ====================
 
@@ -240,17 +160,11 @@ public final class Main {
                                 statisticsController,
                                 dataExchangeController,
                                 transferController,
-                                notificationController
-                        );
+                                notificationController);
 
                     } else {
 
-                        running = handleAuthorizationMenu(
-                                menu,
-                                authService,
-                                walletService,
-                                notificationController
-                        );
+                        running = handleAuthorizationMenu(menu, authService, walletService, notificationController);
                     }
                 }
 
@@ -264,18 +178,12 @@ public final class Main {
                             walletRepository,
                             categoryRepository,
                             operationRepository,
-                            budgetRepository
-                    );
+                            budgetRepository);
 
-                    menu.showInformation(
-                            "Все данные приложения успешно сохранены."
-                    );
+                    menu.showInformation("Все данные приложения успешно сохранены.");
 
                 } catch (IOException e) {
-                    menu.showError(
-                            "Не удалось сохранить данные приложения.\n"
-                                    + "Причина: " + e.getMessage()
-                    );
+                    menu.showError("Не удалось сохранить данные приложения.\n" + "Причина: " + e.getMessage());
                 }
             }
 
@@ -289,24 +197,13 @@ public final class Main {
             ConsoleMenu menu,
             AuthService authService,
             WalletService walletService,
-            NotificationConsoleController notificationController
-    ) {
+            NotificationConsoleController notificationController) {
         int choice = menu.showAuthorizationMenu();
 
         switch (choice) {
+            case 1 -> handleLogin(menu, authService, walletService, notificationController);
 
-            case 1 -> handleLogin(
-                    menu,
-                    authService,
-                    walletService,
-                    notificationController
-            );
-
-            case 2 -> handleRegistration(
-                    menu,
-                    authService,
-                    walletService
-            );
+            case 2 -> handleRegistration(menu, authService, walletService);
 
             case 0 -> {
                 return false;
@@ -318,11 +215,7 @@ public final class Main {
 
     // ==================== РЕГИСТРАЦИЯ ====================
 
-    private static void handleRegistration(
-            ConsoleMenu menu,
-            AuthService authService,
-            WalletService walletService
-    ) {
+    private static void handleRegistration(ConsoleMenu menu, AuthService authService, WalletService walletService) {
         menu.showInformation("Создание нового аккаунта");
 
         String login = menu.readLogin();
@@ -337,16 +230,13 @@ public final class Main {
                 menu.showRegistrationSuccess(user, wallet);
 
             } catch (RuntimeException e) {
-                menu.showError(
-                        "Аккаунт создан, но кошелёк создать не удалось. " +
-                                "При следующем входе приложение повторит попытку. " +
-                                "Причина: " + e.getMessage()
-                );
+                menu.showError("Аккаунт создан, но кошелёк создать не удалось. "
+                        + "При следующем входе приложение повторит попытку. "
+                        + "Причина: "
+                        + e.getMessage());
             }
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -358,8 +248,7 @@ public final class Main {
             ConsoleMenu menu,
             AuthService authService,
             WalletService walletService,
-            NotificationConsoleController notificationController
-    ) {
+            NotificationConsoleController notificationController) {
         menu.showInformation("Вход в аккаунт");
 
         String login = menu.readLogin();
@@ -374,9 +263,7 @@ public final class Main {
 
             notificationController.showNotificationsIfAny(user.getId());
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             authService.logout();
             menu.showError(e.getMessage());
@@ -395,8 +282,7 @@ public final class Main {
             StatisticsConsoleController statisticsController,
             DataExchangeConsoleController dataExchangeController,
             TransferConsoleController transferController,
-            NotificationConsoleController notificationController
-    ) {
+            NotificationConsoleController notificationController) {
         User currentUser = authService.getCurrentUser().orElse(null);
 
         if (currentUser == null) {
@@ -406,43 +292,24 @@ public final class Main {
         int choice = menu.showMainMenu(currentUser.getLogin());
 
         switch (choice) {
-
             case 1 -> {
-                Wallet wallet = walletService.getOrCreateWallet(
-                        currentUser.getId()
-                );
+                Wallet wallet = walletService.getOrCreateWallet(currentUser.getId());
 
-                BigDecimal balance = financeService.getBalance(
-                        wallet.getId()
-                );
+                BigDecimal balance = financeService.getBalance(wallet.getId());
 
                 menu.showWalletOverview(wallet, balance);
 
-                notificationController.showNotificationsIfAny(
-                        currentUser.getId()
-                );
+                notificationController.showNotificationsIfAny(currentUser.getId());
             }
 
-            case 2 -> handleOperationsMenu(
-                    menu,
-                    currentUser,
-                    walletService,
-                    financeService,
-                    notificationController
-            );
+            case 2 -> handleOperationsMenu(menu, currentUser, walletService, financeService, notificationController);
 
-            case 3 -> handleCategoriesMenu(
-                    menu,
-                    currentUser.getId(),
-                    categoryService
-            );
+            case 3 -> handleCategoriesMenu(menu, currentUser.getId(), categoryService);
 
             case 4 -> {
                 budgetController.run(currentUser.getId());
 
-                notificationController.showNotificationsIfAny(
-                        currentUser.getId()
-                );
+                notificationController.showNotificationsIfAny(currentUser.getId());
             }
 
             case 5 -> statisticsController.run(currentUser.getId());
@@ -452,14 +319,10 @@ public final class Main {
             case 7 -> {
                 dataExchangeController.run(currentUser.getId());
 
-                notificationController.showNotificationsIfAny(
-                        currentUser.getId()
-                );
+                notificationController.showNotificationsIfAny(currentUser.getId());
             }
 
-            case 8 -> notificationController.showNotifications(
-                    currentUser.getId()
-            );
+            case 8 -> notificationController.showNotifications(currentUser.getId());
 
             case 9 -> menu.showHelp();
 
@@ -483,11 +346,8 @@ public final class Main {
             User currentUser,
             WalletService walletService,
             FinanceService financeService,
-            NotificationConsoleController notificationController
-    ) {
-        Wallet wallet = walletService.getOrCreateWallet(
-                currentUser.getId()
-        );
+            NotificationConsoleController notificationController) {
+        Wallet wallet = walletService.getOrCreateWallet(currentUser.getId());
 
         long userId = currentUser.getId();
         long walletId = wallet.getId();
@@ -495,59 +355,25 @@ public final class Main {
         int choice = menu.showOperationsMenu();
 
         switch (choice) {
+            case 1 ->
+                handleAddOperation(
+                        menu, userId, walletId, OperationType.INCOME, financeService, notificationController);
 
-            case 1 -> handleAddOperation(
-                    menu,
-                    userId,
-                    walletId,
-                    OperationType.INCOME,
-                    financeService,
-                    notificationController
-            );
+            case 2 ->
+                handleAddOperation(
+                        menu, userId, walletId, OperationType.EXPENSE, financeService, notificationController);
 
-            case 2 -> handleAddOperation(
-                    menu,
-                    userId,
-                    walletId,
-                    OperationType.EXPENSE,
-                    financeService,
-                    notificationController
-            );
+            case 3 ->
+                menu.showOperationHistory(
+                        financeService.getOperations(walletId), financeService.getAllCategories(userId));
 
-            case 3 -> menu.showOperationHistory(
-                    financeService.getOperations(walletId),
-                    financeService.getAllCategories(userId)
-            );
+            case 4 -> handleFilterByCategory(menu, userId, walletId, financeService);
 
-            case 4 -> handleFilterByCategory(
-                    menu,
-                    userId,
-                    walletId,
-                    financeService
-            );
+            case 5 -> handleFilterByPeriod(menu, userId, walletId, financeService);
 
-            case 5 -> handleFilterByPeriod(
-                    menu,
-                    userId,
-                    walletId,
-                    financeService
-            );
+            case 6 -> handleEditOperation(menu, userId, walletId, financeService, notificationController);
 
-            case 6 -> handleEditOperation(
-                    menu,
-                    userId,
-                    walletId,
-                    financeService,
-                    notificationController
-            );
-
-            case 7 -> handleDeleteOperation(
-                    menu,
-                    userId,
-                    walletId,
-                    financeService,
-                    notificationController
-            );
+            case 7 -> handleDeleteOperation(menu, userId, walletId, financeService, notificationController);
         }
     }
 
@@ -559,15 +385,11 @@ public final class Main {
             long walletId,
             OperationType type,
             FinanceService financeService,
-            NotificationConsoleController notificationController
-    ) {
-        List<Category> categories =
-                financeService.getCategories(userId, type);
+            NotificationConsoleController notificationController) {
+        List<Category> categories = financeService.getCategories(userId, type);
 
         if (categories.isEmpty()) {
-            menu.showError(
-                    "Нет доступных категорий для этой операции."
-            );
+            menu.showError("Нет доступных категорий для этой операции.");
             return;
         }
 
@@ -589,35 +411,20 @@ public final class Main {
             FinancialOperation operation;
 
             if (type == OperationType.INCOME) {
-                operation = financeService.addIncome(
-                        walletId,
-                        amount,
-                        categoryId
-                );
+                operation = financeService.addIncome(walletId, amount, categoryId);
             } else {
-                operation = financeService.addExpense(
-                        walletId,
-                        amount,
-                        categoryId
-                );
+                operation = financeService.addExpense(walletId, amount, categoryId);
             }
 
             BigDecimal balance = financeService.getBalance(walletId);
 
-            String categoryName =
-                    financeService.getCategoryName(userId, categoryId);
+            String categoryName = financeService.getCategoryName(userId, categoryId);
 
-            menu.showOperationCreated(
-                    operation,
-                    categoryName,
-                    balance
-            );
+            menu.showOperationCreated(operation, categoryName, balance);
 
             notificationController.showNotificationsIfAny(userId);
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -626,13 +433,8 @@ public final class Main {
     // ==================== ФИЛЬТРАЦИЯ ПО КАТЕГОРИИ ====================
 
     private static void handleFilterByCategory(
-            ConsoleMenu menu,
-            long userId,
-            long walletId,
-            FinanceService financeService
-    ) {
-        List<Category> categories =
-                financeService.getAllCategories(userId);
+            ConsoleMenu menu, long userId, long walletId, FinanceService financeService) {
+        List<Category> categories = financeService.getAllCategories(userId);
 
         if (categories.isEmpty()) {
             menu.showError("Категории отсутствуют.");
@@ -648,20 +450,11 @@ public final class Main {
         }
 
         try {
-            List<FinancialOperation> operations =
-                    financeService.getOperationsByCategory(
-                            walletId,
-                            categoryId
-                    );
+            List<FinancialOperation> operations = financeService.getOperationsByCategory(walletId, categoryId);
 
-            menu.showOperationHistory(
-                    operations,
-                    categories
-            );
+            menu.showOperationHistory(operations, categories);
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -670,15 +463,8 @@ public final class Main {
     // ==================== ФИЛЬТРАЦИЯ ПО ПЕРИОДУ ====================
 
     private static void handleFilterByPeriod(
-            ConsoleMenu menu,
-            long userId,
-            long walletId,
-            FinanceService financeService
-    ) {
-        menu.showInformation(
-                "Введите даты периода в формате ДД.ММ.ГГГГ. " +
-                        "Для отмены введите 0."
-        );
+            ConsoleMenu menu, long userId, long walletId, FinanceService financeService) {
+        menu.showInformation("Введите даты периода в формате ДД.ММ.ГГГГ. " + "Для отмены введите 0.");
 
         LocalDate from = menu.readDate("Начальная дата: ");
 
@@ -693,23 +479,13 @@ public final class Main {
         }
 
         try {
-            List<FinancialOperation> operations =
-                    financeService.getOperationsBetween(
-                            walletId,
-                            from,
-                            to
-                    );
+            List<FinancialOperation> operations = financeService.getOperationsBetween(walletId, from, to);
 
             menu.showFilterPeriod(from, to);
 
-            menu.showOperationHistory(
-                    operations,
-                    financeService.getAllCategories(userId)
-            );
+            menu.showOperationHistory(operations, financeService.getAllCategories(userId));
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -722,45 +498,27 @@ public final class Main {
             long userId,
             long walletId,
             FinanceService financeService,
-            NotificationConsoleController notificationController
-    ) {
-        List<FinancialOperation> operations =
-                financeService.getOperations(walletId);
+            NotificationConsoleController notificationController) {
+        List<FinancialOperation> operations = financeService.getOperations(walletId);
 
         if (operations.isEmpty()) {
-            menu.showInformation(
-                    "Нет операций для редактирования."
-            );
+            menu.showInformation("Нет операций для редактирования.");
             return;
         }
 
-        menu.showOperationHistory(
-                operations,
-                financeService.getAllCategories(userId)
-        );
+        menu.showOperationHistory(operations, financeService.getAllCategories(userId));
 
-        Long operationId = menu.readPositiveLong(
-                "Введите номер операции для редактирования (0 - отмена): "
-        );
+        Long operationId = menu.readPositiveLong("Введите номер операции для редактирования (0 - отмена): ");
 
         if (operationId == null) {
             return;
         }
 
         try {
-            FinancialOperation oldOperation =
-                    financeService.getOperation(
-                            walletId,
-                            operationId
-                    );
+            FinancialOperation oldOperation = financeService.getOperation(walletId, operationId);
 
             menu.showOperationDetails(
-                    oldOperation,
-                    financeService.getCategoryName(
-                            userId,
-                            oldOperation.getCategoryId()
-                    )
-            );
+                    oldOperation, financeService.getCategoryName(userId, oldOperation.getCategoryId()));
 
             int editChoice = menu.showEditOperationMenu();
 
@@ -785,16 +543,9 @@ public final class Main {
             // Изменение категории.
             if (editChoice == 2 || editChoice == 3) {
 
-                List<Category> categories =
-                        financeService.getCategories(
-                                userId,
-                                oldOperation.getType()
-                        );
+                List<Category> categories = financeService.getCategories(userId, oldOperation.getType());
 
-                menu.showCategoriesForSelection(
-                        categories,
-                        oldOperation.getType()
-                );
+                menu.showCategoriesForSelection(categories, oldOperation.getType());
 
                 Long categoryId = menu.readCategoryId(categories);
 
@@ -806,29 +557,15 @@ public final class Main {
             }
 
             FinancialOperation updatedOperation =
-                    financeService.updateOperation(
-                            walletId,
-                            operationId,
-                            newAmount,
-                            newCategoryId
-                    );
+                    financeService.updateOperation(walletId, operationId, newAmount, newCategoryId);
 
             BigDecimal balance = financeService.getBalance(walletId);
 
-            menu.showOperationUpdated(
-                    updatedOperation,
-                    financeService.getCategoryName(
-                            userId,
-                            newCategoryId
-                    ),
-                    balance
-            );
+            menu.showOperationUpdated(updatedOperation, financeService.getCategoryName(userId, newCategoryId), balance);
 
             notificationController.showNotificationsIfAny(userId);
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -841,73 +578,43 @@ public final class Main {
             long userId,
             long walletId,
             FinanceService financeService,
-            NotificationConsoleController notificationController
-    ) {
-        List<FinancialOperation> operations =
-                financeService.getOperations(walletId);
+            NotificationConsoleController notificationController) {
+        List<FinancialOperation> operations = financeService.getOperations(walletId);
 
         if (operations.isEmpty()) {
-            menu.showInformation(
-                    "Нет операций для удаления."
-            );
+            menu.showInformation("Нет операций для удаления.");
             return;
         }
 
-        menu.showOperationHistory(
-                operations,
-                financeService.getAllCategories(userId)
-        );
+        menu.showOperationHistory(operations, financeService.getAllCategories(userId));
 
-        Long operationId = menu.readPositiveLong(
-                "Введите номер операции для удаления (0 - отмена): "
-        );
+        Long operationId = menu.readPositiveLong("Введите номер операции для удаления (0 - отмена): ");
 
         if (operationId == null) {
             return;
         }
 
         try {
-            FinancialOperation operation =
-                    financeService.getOperation(
-                            walletId,
-                            operationId
-                    );
+            FinancialOperation operation = financeService.getOperation(walletId, operationId);
 
-            menu.showOperationDetails(
-                    operation,
-                    financeService.getCategoryName(
-                            userId,
-                            operation.getCategoryId()
-                    )
-            );
+            menu.showOperationDetails(operation, financeService.getCategoryName(userId, operation.getCategoryId()));
 
-            boolean confirmed = menu.readConfirmation(
-                    "Вы действительно хотите удалить эту операцию? (да/нет): "
-            );
+            boolean confirmed = menu.readConfirmation("Вы действительно хотите удалить эту операцию? (да/нет): ");
 
             if (!confirmed) {
                 menu.showInformation("Удаление отменено.");
                 return;
             }
 
-            FinancialOperation deletedOperation =
-                    financeService.deleteOperation(
-                            walletId,
-                            operationId
-                    );
+            FinancialOperation deletedOperation = financeService.deleteOperation(walletId, operationId);
 
             BigDecimal balance = financeService.getBalance(walletId);
 
-            menu.showOperationDeleted(
-                    deletedOperation,
-                    balance
-            );
+            menu.showOperationDeleted(deletedOperation, balance);
 
             notificationController.showNotificationsIfAny(userId);
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -915,58 +622,29 @@ public final class Main {
 
     // ==================== УПРАВЛЕНИЕ КАТЕГОРИЯМИ ====================
 
-    private static void handleCategoriesMenu(
-            ConsoleMenu menu,
-            long userId,
-            CategoryService categoryService
-    ) {
+    private static void handleCategoriesMenu(ConsoleMenu menu, long userId, CategoryService categoryService) {
         int choice = menu.showCategoriesMenu();
 
         switch (choice) {
+            case 1 ->
+                menu.showCategoryList(
+                        categoryService.getCategoriesForUser(userId, OperationType.INCOME), "КАТЕГОРИИ ДОХОДОВ");
 
-            case 1 -> menu.showCategoryList(
-                    categoryService.getCategoriesForUser(
-                            userId,
-                            OperationType.INCOME
-                    ),
-                    "КАТЕГОРИИ ДОХОДОВ"
-            );
+            case 2 ->
+                menu.showCategoryList(
+                        categoryService.getCategoriesForUser(userId, OperationType.EXPENSE), "КАТЕГОРИИ РАСХОДОВ");
 
-            case 2 -> menu.showCategoryList(
-                    categoryService.getCategoriesForUser(
-                            userId,
-                            OperationType.EXPENSE
-                    ),
-                    "КАТЕГОРИИ РАСХОДОВ"
-            );
+            case 3 -> handleCreateCategory(menu, userId, categoryService);
 
-            case 3 -> handleCreateCategory(
-                    menu,
-                    userId,
-                    categoryService
-            );
+            case 4 -> handleRenameCategory(menu, userId, categoryService);
 
-            case 4 -> handleRenameCategory(
-                    menu,
-                    userId,
-                    categoryService
-            );
-
-            case 5 -> handleDeleteCategory(
-                    menu,
-                    userId,
-                    categoryService
-            );
+            case 5 -> handleDeleteCategory(menu, userId, categoryService);
         }
     }
 
     // ==================== СОЗДАНИЕ КАТЕГОРИИ ====================
 
-    private static void handleCreateCategory(
-            ConsoleMenu menu,
-            long userId,
-            CategoryService categoryService
-    ) {
+    private static void handleCreateCategory(ConsoleMenu menu, long userId, CategoryService categoryService) {
         menu.showInformation("Создание пользовательской категории");
 
         OperationType type = menu.readOperationType();
@@ -982,17 +660,11 @@ public final class Main {
         }
 
         try {
-            Category category = categoryService.createCategory(
-                    userId,
-                    name,
-                    type
-            );
+            Category category = categoryService.createCategory(userId, name, type);
 
             menu.showCategoryCreated(category);
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -1000,25 +672,15 @@ public final class Main {
 
     // ==================== ПЕРЕИМЕНОВАНИЕ КАТЕГОРИИ ====================
 
-    private static void handleRenameCategory(
-            ConsoleMenu menu,
-            long userId,
-            CategoryService categoryService
-    ) {
-        List<Category> categories =
-                categoryService.getOwnedCategories(userId);
+    private static void handleRenameCategory(ConsoleMenu menu, long userId, CategoryService categoryService) {
+        List<Category> categories = categoryService.getOwnedCategories(userId);
 
         if (categories.isEmpty()) {
-            menu.showInformation(
-                    "У вас пока нет пользовательских категорий."
-            );
+            menu.showInformation("У вас пока нет пользовательских категорий.");
             return;
         }
 
-        menu.showCategoryList(
-                categories,
-                "МОИ КАТЕГОРИИ"
-        );
+        menu.showCategoryList(categories, "МОИ КАТЕГОРИИ");
 
         Long categoryId = menu.readCategoryId(categories);
 
@@ -1033,18 +695,11 @@ public final class Main {
         }
 
         try {
-            Category updatedCategory =
-                    categoryService.renameCategory(
-                            userId,
-                            categoryId,
-                            newName
-                    );
+            Category updatedCategory = categoryService.renameCategory(userId, categoryId, newName);
 
             menu.showCategoryUpdated(updatedCategory);
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }
@@ -1052,25 +707,15 @@ public final class Main {
 
     // ==================== УДАЛЕНИЕ КАТЕГОРИИ ====================
 
-    private static void handleDeleteCategory(
-            ConsoleMenu menu,
-            long userId,
-            CategoryService categoryService
-    ) {
-        List<Category> categories =
-                categoryService.getOwnedCategories(userId);
+    private static void handleDeleteCategory(ConsoleMenu menu, long userId, CategoryService categoryService) {
+        List<Category> categories = categoryService.getOwnedCategories(userId);
 
         if (categories.isEmpty()) {
-            menu.showInformation(
-                    "У вас пока нет пользовательских категорий."
-            );
+            menu.showInformation("У вас пока нет пользовательских категорий.");
             return;
         }
 
-        menu.showCategoryList(
-                categories,
-                "МОИ КАТЕГОРИИ"
-        );
+        menu.showCategoryList(categories, "МОИ КАТЕГОРИИ");
 
         Long categoryId = menu.readCategoryId(categories);
 
@@ -1078,9 +723,7 @@ public final class Main {
             return;
         }
 
-        boolean confirmed = menu.readConfirmation(
-                "Вы действительно хотите удалить категорию? (да/нет): "
-        );
+        boolean confirmed = menu.readConfirmation("Вы действительно хотите удалить категорию? (да/нет): ");
 
         if (!confirmed) {
             menu.showInformation("Удаление категории отменено.");
@@ -1088,16 +731,11 @@ public final class Main {
         }
 
         try {
-            categoryService.deleteCategory(
-                    userId,
-                    categoryId
-            );
+            categoryService.deleteCategory(userId, categoryId);
 
             menu.showCategoryDeleted();
 
-        } catch (FinanceException |
-                 IllegalArgumentException |
-                 IllegalStateException e) {
+        } catch (FinanceException | IllegalArgumentException | IllegalStateException e) {
 
             menu.showError(e.getMessage());
         }

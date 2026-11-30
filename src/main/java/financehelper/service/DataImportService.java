@@ -13,7 +13,6 @@ import financehelper.repository.BudgetRepository;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
 import financehelper.repository.WalletRepository;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -37,8 +36,7 @@ public class DataImportService {
     private static final String EXPECTED_FORMAT = "FinanceHelperBackup";
     private static final int SUPPORTED_VERSION = 1;
 
-    private static final long MAX_FILE_SIZE =
-            20L * 1024L * 1024L;
+    private static final long MAX_FILE_SIZE = 20L * 1024L * 1024L;
 
     private static final int MAX_RECORDS = 100_000;
 
@@ -51,9 +49,7 @@ public class DataImportService {
     private final WalletRepository walletRepository;
     private final BudgetRepository budgetRepository;
 
-    private final Gson gson = new GsonBuilder()
-            .disableHtmlEscaping()
-            .create();
+    private final Gson gson = new GsonBuilder().disableHtmlEscaping().create();
 
     public DataImportService(
             CategoryService categoryService,
@@ -62,8 +58,7 @@ public class DataImportService {
             CategoryRepository categoryRepository,
             FinancialOperationRepository operationRepository,
             WalletRepository walletRepository,
-            BudgetRepository budgetRepository
-    ) {
+            BudgetRepository budgetRepository) {
         if (categoryService == null
                 || financeService == null
                 || budgetService == null
@@ -71,9 +66,7 @@ public class DataImportService {
                 || operationRepository == null
                 || walletRepository == null
                 || budgetRepository == null) {
-            throw new IllegalArgumentException(
-                    "Параметры сервиса импорта не должны быть пустыми."
-            );
+            throw new IllegalArgumentException("Параметры сервиса импорта не должны быть пустыми.");
         }
 
         this.categoryService = categoryService;
@@ -88,10 +81,7 @@ public class DataImportService {
 
     // ==================== ПРЕДВАРИТЕЛЬНАЯ ПРОВЕРКА ====================
 
-    public PreparedImport prepareImport(
-            long userId,
-            Path sourceFile
-    ) throws IOException {
+    public PreparedImport prepareImport(long userId, Path sourceFile) throws IOException {
 
         validateUserId(userId);
 
@@ -107,104 +97,55 @@ public class DataImportService {
 
         Wallet wallet = findUserWallet(userId);
 
-        ImportPlan plan = buildPlan(
-                userId,
-                wallet,
-                backup
-        );
+        ImportPlan plan = buildPlan(userId, wallet, backup);
 
         String fingerprint = calculateFingerprint(backup);
 
         ImportPreview preview = new ImportPreview(
                 backup.exportedAt,
                 plan.categories.stream()
-                        .filter(category ->
-                                category.targetCategoryId == null
-                        )
+                        .filter(category -> category.targetCategoryId == null)
                         .count(),
                 plan.categories.stream()
-                        .filter(category ->
-                                category.targetCategoryId != null
-                        )
+                        .filter(category -> category.targetCategoryId != null)
                         .count(),
                 plan.operations.stream()
-                        .filter(operation ->
-                                !operation.alreadyPresent
-                        )
+                        .filter(operation -> !operation.alreadyPresent)
                         .count(),
                 plan.operations.stream()
-                        .filter(operation ->
-                                operation.alreadyPresent
-                        )
+                        .filter(operation -> operation.alreadyPresent)
                         .count(),
-                plan.budgets.stream()
-                        .filter(budget ->
-                                !budget.alreadyPresent
-                        )
-                        .count(),
-                plan.budgets.stream()
-                        .filter(budget ->
-                                budget.alreadyPresent
-                        )
-                        .count()
-        );
+                plan.budgets.stream().filter(budget -> !budget.alreadyPresent).count(),
+                plan.budgets.stream().filter(budget -> budget.alreadyPresent).count());
 
-        return new PreparedImport(
-                userId,
-                wallet.getId(),
-                normalizedPath,
-                rawDigest,
-                fingerprint,
-                plan,
-                preview
-        );
+        return new PreparedImport(userId, wallet.getId(), normalizedPath, rawDigest, fingerprint, plan, preview);
     }
 
     // ==================== ВЫПОЛНЕНИЕ ИМПОРТА ====================
 
-    public synchronized ImportResult importPrepared(
-            PreparedImport preparedImport
-    ) throws IOException {
+    public synchronized ImportResult importPrepared(PreparedImport preparedImport) throws IOException {
 
         if (preparedImport == null) {
-            throw new IllegalArgumentException(
-                    "Подготовленный импорт не указан."
-            );
+            throw new IllegalArgumentException("Подготовленный импорт не указан.");
         }
 
         // Повторно читаем и проверяем файл.
         // Это предотвращает изменение данных после предпросмотра.
-        PreparedImport currentImport = prepareImport(
-                preparedImport.userId,
-                preparedImport.sourceFile
-        );
+        PreparedImport currentImport = prepareImport(preparedImport.userId, preparedImport.sourceFile);
 
-        if (!currentImport.rawDigest.equals(
-                preparedImport.rawDigest
-        )) {
+        if (!currentImport.rawDigest.equals(preparedImport.rawDigest)) {
             throw new FinanceException(
-                    "Файл изменился после предварительного просмотра. "
-                            + "Повторите проверку импорта."
-            );
+                    "Файл изменился после предварительного просмотра. " + "Повторите проверку импорта.");
         }
 
-        if (!currentImport.fingerprint.equals(
-                preparedImport.fingerprint
-        )) {
-            throw new FinanceException(
-                    "Содержимое резервной копии изменилось. "
-                            + "Повторите проверку импорта."
-            );
+        if (!currentImport.fingerprint.equals(preparedImport.fingerprint)) {
+            throw new FinanceException("Содержимое резервной копии изменилось. " + "Повторите проверку импорта.");
         }
 
-        Wallet wallet = findUserWallet(
-                currentImport.userId
-        );
+        Wallet wallet = findUserWallet(currentImport.userId);
 
         if (wallet.getId() != currentImport.walletId) {
-            throw new FinanceException(
-                    "Кошелёк пользователя изменился после подготовки импорта."
-            );
+            throw new FinanceException("Кошелёк пользователя изменился после подготовки импорта.");
         }
 
         List<Category> addedCategories = new ArrayList<>();
@@ -213,66 +154,46 @@ public class DataImportService {
 
         try {
             Map<Long, Long> categoryIdMapping =
-                    createCategoryMapping(
-                            currentImport.userId,
-                            currentImport.plan.categories,
-                            addedCategories
-                    );
+                    createCategoryMapping(currentImport.userId, currentImport.plan.categories, addedCategories);
 
             // Импортируем операции.
-            for (PlannedOperation plannedOperation
-                    : currentImport.plan.operations) {
+            for (PlannedOperation plannedOperation : currentImport.plan.operations) {
 
                 if (plannedOperation.alreadyPresent) {
                     continue;
                 }
 
-                Long targetCategoryId = categoryIdMapping.get(
-                        plannedOperation.sourceCategoryId
-                );
+                Long targetCategoryId = categoryIdMapping.get(plannedOperation.sourceCategoryId);
 
                 if (targetCategoryId == null) {
-                    throw new FinanceException(
-                            "Не удалось сопоставить категорию операции."
-                    );
+                    throw new FinanceException("Не удалось сопоставить категорию операции.");
                 }
 
-                FinancialOperation operation =
-                        financeService.importOperation(
-                                wallet.getId(),
-                                plannedOperation.amount,
-                                targetCategoryId,
-                                plannedOperation.type,
-                                plannedOperation.createdAt
-                        );
+                FinancialOperation operation = financeService.importOperation(
+                        wallet.getId(),
+                        plannedOperation.amount,
+                        targetCategoryId,
+                        plannedOperation.type,
+                        plannedOperation.createdAt);
 
                 addedOperations.add(operation);
             }
 
             // Импортируем бюджеты.
-            for (PlannedBudget plannedBudget
-                    : currentImport.plan.budgets) {
+            for (PlannedBudget plannedBudget : currentImport.plan.budgets) {
 
                 if (plannedBudget.alreadyPresent) {
                     continue;
                 }
 
-                Long targetCategoryId = categoryIdMapping.get(
-                        plannedBudget.sourceCategoryId
-                );
+                Long targetCategoryId = categoryIdMapping.get(plannedBudget.sourceCategoryId);
 
                 if (targetCategoryId == null) {
-                    throw new FinanceException(
-                            "Не удалось сопоставить категорию бюджета."
-                    );
+                    throw new FinanceException("Не удалось сопоставить категорию бюджета.");
                 }
 
                 Budget budget = budgetService.createBudget(
-                        currentImport.userId,
-                        targetCategoryId,
-                        plannedBudget.amount,
-                        plannedBudget.period
-                );
+                        currentImport.userId, targetCategoryId, plannedBudget.amount, plannedBudget.period);
 
                 addedBudgets.add(budget);
             }
@@ -282,19 +203,13 @@ public class DataImportService {
                     addedOperations.size(),
                     currentImport.preview.operationsAlreadyPresent(),
                     addedBudgets.size(),
-                    currentImport.preview.budgetsAlreadyPresent()
-            );
+                    currentImport.preview.budgetsAlreadyPresent());
 
         } catch (RuntimeException e) {
 
             // При любой ошибке удаляем записи,
             // которые были созданы в ходе текущего импорта.
-            rollback(
-                    e,
-                    addedBudgets,
-                    addedOperations,
-                    addedCategories
-            );
+            rollback(e, addedBudgets, addedOperations, addedCategories);
 
             throw e;
         }
@@ -302,210 +217,118 @@ public class DataImportService {
 
     // ==================== ПОСТРОЕНИЕ ПЛАНА ИМПОРТА ====================
 
-    private ImportPlan buildPlan(
-            long userId,
-            Wallet wallet,
-            BackupData backup
-    ) {
+    private ImportPlan buildPlan(long userId, Wallet wallet, BackupData backup) {
 
         validateRecordLimits(backup);
 
-        List<Category> availableCategories =
-                categoryRepository.findAvailableForUser(userId);
+        List<Category> availableCategories = categoryRepository.findAvailableForUser(userId);
 
-        Map<CategoryKey, Category> availableCategoriesByKey =
-                new HashMap<>();
+        Map<CategoryKey, Category> availableCategoriesByKey = new HashMap<>();
 
         for (Category category : availableCategories) {
-            CategoryKey key = new CategoryKey(
-                    normalizeName(category.getName()),
-                    category.getType()
-            );
+            CategoryKey key = new CategoryKey(normalizeName(category.getName()), category.getType());
 
             availableCategoriesByKey.put(key, category);
         }
 
         // -------------------- КАТЕГОРИИ --------------------
 
-        Map<Long, PlannedCategory> plannedCategoriesBySourceId =
-                new HashMap<>();
+        Map<Long, PlannedCategory> plannedCategoriesBySourceId = new HashMap<>();
 
         Set<CategoryKey> sourceCategoryKeys = new HashSet<>();
 
         for (CategoryData record : backup.categories) {
 
             if (record == null) {
-                throw new FinanceException(
-                        "В резервной копии обнаружена пустая категория."
-                );
+                throw new FinanceException("В резервной копии обнаружена пустая категория.");
             }
 
-            validatePositiveId(
-                    record.sourceCategoryId,
-                    "категории"
-            );
+            validatePositiveId(record.sourceCategoryId, "категории");
 
             if (record.name == null
                     || record.name.isBlank()
                     || record.name.trim().length() > 50) {
-                throw new FinanceException(
-                        "В резервной копии обнаружено некорректное "
-                                + "название категории."
-                );
+                throw new FinanceException("В резервной копии обнаружено некорректное " + "название категории.");
             }
 
-            OperationType type = parseType(
-                    record.type,
-                    "категории"
-            );
+            OperationType type = parseType(record.type, "категории");
 
-            CategoryKey key = new CategoryKey(
-                    normalizeName(record.name),
-                    type
-            );
+            CategoryKey key = new CategoryKey(normalizeName(record.name), type);
 
             if (!sourceCategoryKeys.add(key)) {
                 throw new FinanceException(
-                        "В резервной копии присутствуют категории "
-                                + "с одинаковым названием и типом: "
-                                + record.name
-                );
+                        "В резервной копии присутствуют категории " + "с одинаковым названием и типом: " + record.name);
             }
 
-            if (plannedCategoriesBySourceId.containsKey(
-                    record.sourceCategoryId
-            )) {
-                throw new FinanceException(
-                        "В резервной копии повторяется ID категории: "
-                                + record.sourceCategoryId
-                );
+            if (plannedCategoriesBySourceId.containsKey(record.sourceCategoryId)) {
+                throw new FinanceException("В резервной копии повторяется ID категории: " + record.sourceCategoryId);
             }
 
-            Category existingCategory =
-                    availableCategoriesByKey.get(key);
+            Category existingCategory = availableCategoriesByKey.get(key);
 
-            Long targetCategoryId = existingCategory == null
-                    ? null
-                    : existingCategory.getId();
+            Long targetCategoryId = existingCategory == null ? null : existingCategory.getId();
 
             PlannedCategory plannedCategory =
-                    new PlannedCategory(
-                            record.sourceCategoryId,
-                            record.name.trim(),
-                            type,
-                            targetCategoryId
-                    );
+                    new PlannedCategory(record.sourceCategoryId, record.name.trim(), type, targetCategoryId);
 
-            plannedCategoriesBySourceId.put(
-                    record.sourceCategoryId,
-                    plannedCategory
-            );
+            plannedCategoriesBySourceId.put(record.sourceCategoryId, plannedCategory);
         }
 
         // -------------------- ОПЕРАЦИИ --------------------
 
-        Map<OperationSignature, Integer> existingOperationCounts =
-                buildExistingOperationCounts(
-                        wallet.getId()
-                );
+        Map<OperationSignature, Integer> existingOperationCounts = buildExistingOperationCounts(wallet.getId());
 
         Set<Long> operationSourceIds = new HashSet<>();
 
-        List<PlannedOperation> plannedOperations =
-                new ArrayList<>();
+        List<PlannedOperation> plannedOperations = new ArrayList<>();
 
         for (OperationData record : backup.operations) {
 
             if (record == null) {
-                throw new FinanceException(
-                        "В резервной копии обнаружена пустая операция."
-                );
+                throw new FinanceException("В резервной копии обнаружена пустая операция.");
             }
 
-            validatePositiveId(
-                    record.sourceOperationId,
-                    "операции"
-            );
+            validatePositiveId(record.sourceOperationId, "операции");
 
-            if (!operationSourceIds.add(
-                    record.sourceOperationId
-            )) {
-                throw new FinanceException(
-                        "В резервной копии повторяется ID операции: "
-                                + record.sourceOperationId
-                );
+            if (!operationSourceIds.add(record.sourceOperationId)) {
+                throw new FinanceException("В резервной копии повторяется ID операции: " + record.sourceOperationId);
             }
 
-            LocalDateTime createdAt = parseDateTime(
-                    record.createdAt
-            );
+            LocalDateTime createdAt = parseDateTime(record.createdAt);
 
-            BigDecimal amount = parseAmount(
-                    record.amount,
-                    "операции"
-            );
+            BigDecimal amount = parseAmount(record.amount, "операции");
 
-            OperationType type = parseType(
-                    record.type,
-                    "операции"
-            );
+            OperationType type = parseType(record.type, "операции");
 
-            PlannedCategory category =
-                    plannedCategoriesBySourceId.get(
-                            record.sourceCategoryId
-                    );
+            PlannedCategory category = plannedCategoriesBySourceId.get(record.sourceCategoryId);
 
             if (category == null) {
                 throw new FinanceException(
-                        "Операция с ID "
-                                + record.sourceOperationId
-                                + " ссылается на отсутствующую категорию."
-                );
+                        "Операция с ID " + record.sourceOperationId + " ссылается на отсутствующую категорию.");
             }
 
             if (category.type != type) {
                 throw new FinanceException(
-                        "Тип операции не соответствует типу категории. "
-                                + "Операция №"
-                                + record.sourceOperationId
-                );
+                        "Тип операции не соответствует типу категории. " + "Операция №" + record.sourceOperationId);
             }
 
             boolean alreadyPresent = false;
 
             if (category.targetCategoryId != null) {
 
-                OperationSignature signature =
-                        createSignature(
-                                createdAt,
-                                amount,
-                                type,
-                                category.targetCategoryId
-                        );
+                OperationSignature signature = createSignature(createdAt, amount, type, category.targetCategoryId);
 
-                int existingCount = existingOperationCounts
-                        .getOrDefault(signature, 0);
+                int existingCount = existingOperationCounts.getOrDefault(signature, 0);
 
                 if (existingCount > 0) {
                     alreadyPresent = true;
 
-                    existingOperationCounts.put(
-                            signature,
-                            existingCount - 1
-                    );
+                    existingOperationCounts.put(signature, existingCount - 1);
                 }
             }
 
-            plannedOperations.add(
-                    new PlannedOperation(
-                            record.sourceOperationId,
-                            record.sourceCategoryId,
-                            createdAt,
-                            amount,
-                            type,
-                            alreadyPresent
-                    )
-            );
+            plannedOperations.add(new PlannedOperation(
+                    record.sourceOperationId, record.sourceCategoryId, createdAt, amount, type, alreadyPresent));
         }
 
         // -------------------- БЮДЖЕТЫ --------------------
@@ -513,92 +336,58 @@ public class DataImportService {
         Set<Long> budgetSourceIds = new HashSet<>();
         Set<BudgetKey> sourceBudgetKeys = new HashSet<>();
 
-        List<PlannedBudget> plannedBudgets =
-                new ArrayList<>();
+        List<PlannedBudget> plannedBudgets = new ArrayList<>();
 
         for (BudgetData record : backup.budgets) {
 
             if (record == null) {
-                throw new FinanceException(
-                        "В резервной копии обнаружен пустой бюджет."
-                );
+                throw new FinanceException("В резервной копии обнаружен пустой бюджет.");
             }
 
-            validatePositiveId(
-                    record.sourceBudgetId,
-                    "бюджета"
-            );
+            validatePositiveId(record.sourceBudgetId, "бюджета");
 
             if (!budgetSourceIds.add(record.sourceBudgetId)) {
-                throw new FinanceException(
-                        "В резервной копии повторяется ID бюджета: "
-                                + record.sourceBudgetId
-                );
+                throw new FinanceException("В резервной копии повторяется ID бюджета: " + record.sourceBudgetId);
             }
 
-            BigDecimal amount = parseAmount(
-                    record.amount,
-                    "бюджета"
-            );
+            BigDecimal amount = parseAmount(record.amount, "бюджета");
 
             YearMonth period = parsePeriod(record.period);
 
-            PlannedCategory category =
-                    plannedCategoriesBySourceId.get(
-                            record.sourceCategoryId
-                    );
+            PlannedCategory category = plannedCategoriesBySourceId.get(record.sourceCategoryId);
 
             if (category == null) {
                 throw new FinanceException(
-                        "Бюджет с ID "
-                                + record.sourceBudgetId
-                                + " ссылается на отсутствующую категорию."
-                );
+                        "Бюджет с ID " + record.sourceBudgetId + " ссылается на отсутствующую категорию.");
             }
 
             if (category.type != OperationType.EXPENSE) {
-                throw new FinanceException(
-                        "Бюджет может быть связан только с категорией расходов."
-                );
+                throw new FinanceException("Бюджет может быть связан только с категорией расходов.");
             }
 
-            BudgetKey key = new BudgetKey(
-                    record.sourceCategoryId,
-                    period
-            );
+            BudgetKey key = new BudgetKey(record.sourceCategoryId, period);
 
             if (!sourceBudgetKeys.add(key)) {
                 throw new FinanceException(
-                        "В резервной копии несколько бюджетов "
-                                + "для одной категории и одного месяца."
-                );
+                        "В резервной копии несколько бюджетов " + "для одной категории и одного месяца.");
             }
 
             boolean alreadyPresent = false;
 
             if (category.targetCategoryId != null) {
 
-                var existingBudget =
-                        budgetRepository
-                                .findByOwnerUserIdAndCategoryIdAndPeriod(
-                                        userId,
-                                        category.targetCategoryId,
-                                        period
-                                );
+                var existingBudget = budgetRepository.findByOwnerUserIdAndCategoryIdAndPeriod(
+                        userId, category.targetCategoryId, period);
 
                 if (existingBudget.isPresent()) {
 
-                    if (existingBudget.get()
-                            .getAmount()
-                            .compareTo(amount) != 0) {
-                        throw new FinanceException(
-                                "Конфликт бюджета для категории "
-                                        + category.name
-                                        + " за "
-                                        + period
-                                        + ". В текущем аккаунте уже "
-                                        + "установлен другой лимит."
-                        );
+                    if (existingBudget.get().getAmount().compareTo(amount) != 0) {
+                        throw new FinanceException("Конфликт бюджета для категории "
+                                + category.name
+                                + " за "
+                                + period
+                                + ". В текущем аккаунте уже "
+                                + "установлен другой лимит.");
                     }
 
                     alreadyPresent = true;
@@ -606,57 +395,36 @@ public class DataImportService {
             }
 
             plannedBudgets.add(
-                    new PlannedBudget(
-                            record.sourceBudgetId,
-                            record.sourceCategoryId,
-                            amount,
-                            period,
-                            alreadyPresent
-                    )
-            );
+                    new PlannedBudget(record.sourceBudgetId, record.sourceCategoryId, amount, period, alreadyPresent));
         }
 
         return new ImportPlan(
                 List.copyOf(plannedCategoriesBySourceId.values()),
                 List.copyOf(plannedOperations),
-                List.copyOf(plannedBudgets)
-        );
+                List.copyOf(plannedBudgets));
     }
 
     // ==================== СОПОСТАВЛЕНИЕ КАТЕГОРИЙ ====================
 
     private Map<Long, Long> createCategoryMapping(
-            long userId,
-            List<PlannedCategory> plannedCategories,
-            List<Category> addedCategories
-    ) {
+            long userId, List<PlannedCategory> plannedCategories, List<Category> addedCategories) {
         Map<Long, Long> mapping = new HashMap<>();
 
         for (PlannedCategory plannedCategory : plannedCategories) {
 
             if (plannedCategory.targetCategoryId != null) {
 
-                mapping.put(
-                        plannedCategory.sourceCategoryId,
-                        plannedCategory.targetCategoryId
-                );
+                mapping.put(plannedCategory.sourceCategoryId, plannedCategory.targetCategoryId);
 
                 continue;
             }
 
             Category createdCategory =
-                    categoryService.createCategory(
-                            userId,
-                            plannedCategory.name,
-                            plannedCategory.type
-                    );
+                    categoryService.createCategory(userId, plannedCategory.name, plannedCategory.type);
 
             addedCategories.add(createdCategory);
 
-            mapping.put(
-                    plannedCategory.sourceCategoryId,
-                    createdCategory.getId()
-            );
+            mapping.put(plannedCategory.sourceCategoryId, createdCategory.getId());
         }
 
         return mapping;
@@ -664,22 +432,14 @@ public class DataImportService {
 
     // ==================== ПОИСК СУЩЕСТВУЮЩИХ ОПЕРАЦИЙ ====================
 
-    private Map<OperationSignature, Integer>
-    buildExistingOperationCounts(long walletId) {
+    private Map<OperationSignature, Integer> buildExistingOperationCounts(long walletId) {
 
-        Map<OperationSignature, Integer> counts =
-                new HashMap<>();
+        Map<OperationSignature, Integer> counts = new HashMap<>();
 
-        for (FinancialOperation operation
-                : operationRepository.findByWalletId(walletId)) {
+        for (FinancialOperation operation : operationRepository.findByWalletId(walletId)) {
 
-            OperationSignature signature =
-                    createSignature(
-                            operation.getCreatedAt(),
-                            operation.getAmount(),
-                            operation.getType(),
-                            operation.getCategoryId()
-                    );
+            OperationSignature signature = createSignature(
+                    operation.getCreatedAt(), operation.getAmount(), operation.getType(), operation.getCategoryId());
 
             counts.merge(signature, 1, Integer::sum);
         }
@@ -688,17 +448,8 @@ public class DataImportService {
     }
 
     private OperationSignature createSignature(
-            LocalDateTime createdAt,
-            BigDecimal amount,
-            OperationType type,
-            long categoryId
-    ) {
-        return new OperationSignature(
-                createdAt,
-                normalizeAmount(amount),
-                type,
-                categoryId
-        );
+            LocalDateTime createdAt, BigDecimal amount, OperationType type, long categoryId) {
+        return new OperationSignature(createdAt, normalizeAmount(amount), type, categoryId);
     }
 
     // ==================== ОТКАТ ИЗМЕНЕНИЙ ====================
@@ -707,17 +458,14 @@ public class DataImportService {
             Throwable originalError,
             List<Budget> addedBudgets,
             List<FinancialOperation> addedOperations,
-            List<Category> addedCategories
-    ) {
+            List<Category> addedCategories) {
         // Сначала удаляем бюджеты.
         for (int i = addedBudgets.size() - 1; i >= 0; i--) {
             Budget budget = addedBudgets.get(i);
 
             try {
                 if (!budgetRepository.deleteById(budget.getId())) {
-                    throw new IllegalStateException(
-                            "Не удалось откатить бюджет №" + budget.getId()
-                    );
+                    throw new IllegalStateException("Не удалось откатить бюджет №" + budget.getId());
                 }
 
             } catch (RuntimeException rollbackError) {
@@ -731,10 +479,7 @@ public class DataImportService {
 
             try {
                 if (!operationRepository.deleteById(operation.getId())) {
-                    throw new IllegalStateException(
-                            "Не удалось откатить операцию №"
-                                    + operation.getId()
-                    );
+                    throw new IllegalStateException("Не удалось откатить операцию №" + operation.getId());
                 }
 
             } catch (RuntimeException rollbackError) {
@@ -748,10 +493,7 @@ public class DataImportService {
 
             try {
                 if (!categoryRepository.deleteById(category.getId())) {
-                    throw new IllegalStateException(
-                            "Не удалось откатить категорию №"
-                                    + category.getId()
-                    );
+                    throw new IllegalStateException("Не удалось откатить категорию №" + category.getId());
                 }
 
             } catch (RuntimeException rollbackError) {
@@ -762,109 +504,74 @@ public class DataImportService {
 
     // ==================== ЧТЕНИЕ ФАЙЛА ====================
 
-    private byte[] readFileBytes(Path sourceFile)
-            throws IOException {
+    private byte[] readFileBytes(Path sourceFile) throws IOException {
 
         if (!Files.exists(sourceFile)) {
-            throw new IOException(
-                    "Файл резервной копии не найден: " + sourceFile
-            );
+            throw new IOException("Файл резервной копии не найден: " + sourceFile);
         }
 
         if (!Files.isRegularFile(sourceFile)) {
-            throw new IOException(
-                    "Указанный путь не является обычным файлом."
-            );
+            throw new IOException("Указанный путь не является обычным файлом.");
         }
 
         long size = Files.size(sourceFile);
 
         if (size <= 0) {
-            throw new IOException(
-                    "Файл резервной копии пуст."
-            );
+            throw new IOException("Файл резервной копии пуст.");
         }
 
         if (size > MAX_FILE_SIZE) {
-            throw new IOException(
-                    "Размер резервной копии превышает 20 МБ."
-            );
+            throw new IOException("Размер резервной копии превышает 20 МБ.");
         }
 
         return Files.readAllBytes(sourceFile);
     }
 
-    private BackupData parseBackup(byte[] fileBytes)
-            throws IOException {
+    private BackupData parseBackup(byte[] fileBytes) throws IOException {
 
-        String json = new String(
-                fileBytes,
-                StandardCharsets.UTF_8
-        );
+        String json = new String(fileBytes, StandardCharsets.UTF_8);
 
         if (json.startsWith("\uFEFF")) {
             json = json.substring(1);
         }
 
         try {
-            BackupData backup = gson.fromJson(
-                    json,
-                    BackupData.class
-            );
+            BackupData backup = gson.fromJson(json, BackupData.class);
 
             if (backup == null) {
-                throw new IOException(
-                        "Файл не содержит JSON-объект."
-                );
+                throw new IOException("Файл не содержит JSON-объект.");
             }
 
             return backup;
 
         } catch (JsonParseException | IllegalStateException e) {
-            throw new IOException(
-                    "Не удалось разобрать JSON-файл резервной копии.",
-                    e
-            );
+            throw new IOException("Не удалось разобрать JSON-файл резервной копии.", e);
         }
     }
 
     private void validateBackupHeader(BackupData backup) {
 
         if (!EXPECTED_FORMAT.equals(backup.format)) {
-            throw new FinanceException(
-                    "Неверный формат файла. "
-                            + "Ожидается резервная копия FinanceHelper."
-            );
+            throw new FinanceException("Неверный формат файла. " + "Ожидается резервная копия FinanceHelper.");
         }
 
         if (backup.version != SUPPORTED_VERSION) {
-            throw new FinanceException(
-                    "Версия резервной копии не поддерживается: "
-                            + backup.version
-            );
+            throw new FinanceException("Версия резервной копии не поддерживается: " + backup.version);
         }
 
-        if (backup.categories == null
-                || backup.operations == null
-                || backup.budgets == null) {
-            throw new FinanceException(
-                    "В резервной копии отсутствуют обязательные разделы."
-            );
+        if (backup.categories == null || backup.operations == null || backup.budgets == null) {
+            throw new FinanceException("В резервной копии отсутствуют обязательные разделы.");
         }
 
         if (backup.exportedAt == null) {
-            throw new FinanceException(
-                    "В резервной копии отсутствует дата экспорта."
-            );
+            throw new FinanceException("В резервной копии отсутствует дата экспорта.");
         }
 
         try {
             LocalDateTime.parse(backup.exportedAt);
 
         } catch (RuntimeException e) {
-            throw new FinanceException(
-                    "В резервной копии указана некорректная дата экспорта."
-            );
+            throw new FinanceException("В резервной копии указана некорректная дата экспорта.");
         }
     }
 
@@ -875,37 +582,26 @@ public class DataImportService {
         if (backup.categories.size() > MAX_RECORDS
                 || backup.operations.size() > MAX_RECORDS
                 || backup.budgets.size() > MAX_RECORDS) {
-            throw new FinanceException(
-                    "Резервная копия содержит слишком много записей."
-            );
+            throw new FinanceException("Резервная копия содержит слишком много записей.");
         }
     }
 
     // ==================== ПРОВЕРКА ПУТИ ====================
 
-    private Path validateSourcePath(Path sourceFile)
-            throws IOException {
+    private Path validateSourcePath(Path sourceFile) throws IOException {
 
         if (sourceFile == null) {
-            throw new IllegalArgumentException(
-                    "Путь к резервной копии не указан."
-            );
+            throw new IllegalArgumentException("Путь к резервной копии не указан.");
         }
 
-        Path normalized = sourceFile
-                .toAbsolutePath()
-                .normalize();
+        Path normalized = sourceFile.toAbsolutePath().normalize();
 
-        Path mainStorage = Path.of(
-                "data",
-                "financehelper.json"
-        ).toAbsolutePath().normalize();
+        Path mainStorage =
+                Path.of("data", "financehelper.json").toAbsolutePath().normalize();
 
         if (normalized.equals(mainStorage)) {
             throw new IOException(
-                    "Основное хранилище приложения нельзя импортировать "
-                            + "как пользовательскую резервную копию."
-            );
+                    "Основное хранилище приложения нельзя импортировать " + "как пользовательскую резервную копию.");
         }
 
         return normalized;
@@ -915,70 +611,50 @@ public class DataImportService {
 
     private Wallet findUserWallet(long userId) {
 
-        return walletRepository.findByOwnerUserId(userId)
-                .orElseThrow(() -> new FinanceException(
-                        "Кошелёк текущего пользователя не найден."
-                ));
+        return walletRepository
+                .findByOwnerUserId(userId)
+                .orElseThrow(() -> new FinanceException("Кошелёк текущего пользователя не найден."));
     }
 
     // ==================== ПРОВЕРКИ ДАННЫХ ====================
 
     private void validateUserId(long userId) {
         if (userId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор пользователя."
-            );
+            throw new FinanceException("Некорректный идентификатор пользователя.");
         }
     }
 
     private void validatePositiveId(long id, String entityName) {
         if (id <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор " + entityName + "."
-            );
+            throw new FinanceException("Некорректный идентификатор " + entityName + ".");
         }
     }
 
-    private OperationType parseType(
-            String value,
-            String entityName
-    ) {
+    private OperationType parseType(String value, String entityName) {
         try {
             return OperationType.valueOf(value);
 
         } catch (RuntimeException e) {
-            throw new FinanceException(
-                    "Некорректный тип " + entityName + ": " + value
-            );
+            throw new FinanceException("Некорректный тип " + entityName + ": " + value);
         }
     }
 
-    private BigDecimal parseAmount(
-            String value,
-            String entityName
-    ) {
+    private BigDecimal parseAmount(String value, String entityName) {
         try {
             BigDecimal amount = new BigDecimal(value);
 
             if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                throw new FinanceException(
-                        "Сумма " + entityName + " должна быть больше нуля."
-                );
+                throw new FinanceException("Сумма " + entityName + " должна быть больше нуля.");
             }
 
             if (amount.stripTrailingZeros().scale() > 2) {
-                throw new FinanceException(
-                        "Сумма " + entityName
-                                + " содержит более двух знаков после запятой."
-                );
+                throw new FinanceException("Сумма " + entityName + " содержит более двух знаков после запятой.");
             }
 
             return amount;
 
         } catch (NumberFormatException | NullPointerException e) {
-            throw new FinanceException(
-                    "Некорректная сумма " + entityName + "."
-            );
+            throw new FinanceException("Некорректная сумма " + entityName + ".");
         }
     }
 
@@ -987,9 +663,7 @@ public class DataImportService {
             return LocalDateTime.parse(value);
 
         } catch (RuntimeException e) {
-            throw new FinanceException(
-                    "В резервной копии обнаружена некорректная дата операции."
-            );
+            throw new FinanceException("В резервной копии обнаружена некорректная дата операции.");
         }
     }
 
@@ -998,9 +672,7 @@ public class DataImportService {
             return YearMonth.parse(value);
 
         } catch (RuntimeException e) {
-            throw new FinanceException(
-                    "В резервной копии обнаружен некорректный период бюджета."
-            );
+            throw new FinanceException("В резервной копии обнаружен некорректный период бюджета.");
         }
     }
 
@@ -1015,58 +687,38 @@ public class DataImportService {
 
         canonical.categories = backup.categories.stream()
                 .map(CanonicalCategory::new)
-                .sorted(
-                        Comparator.comparingLong(
-                                category -> category.sourceCategoryId
-                        )
-                )
+                .sorted(Comparator.comparingLong(category -> category.sourceCategoryId))
                 .toList();
 
         canonical.operations = backup.operations.stream()
                 .map(CanonicalOperation::new)
-                .sorted(
-                        Comparator.comparingLong(
-                                operation -> operation.sourceOperationId
-                        )
-                )
+                .sorted(Comparator.comparingLong(operation -> operation.sourceOperationId))
                 .toList();
 
         canonical.budgets = backup.budgets.stream()
                 .map(CanonicalBudget::new)
-                .sorted(
-                        Comparator.comparingLong(
-                                budget -> budget.sourceBudgetId
-                        )
-                )
+                .sorted(Comparator.comparingLong(budget -> budget.sourceBudgetId))
                 .toList();
 
-        return sha256(
-                gson.toJson(canonical).getBytes(StandardCharsets.UTF_8)
-        );
+        return sha256(gson.toJson(canonical).getBytes(StandardCharsets.UTF_8));
     }
 
     private String sha256(byte[] data) {
         try {
-            MessageDigest digest =
-                    MessageDigest.getInstance("SHA-256");
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
             byte[] hash = digest.digest(data);
 
             StringBuilder result = new StringBuilder();
 
             for (byte value : hash) {
-                result.append(
-                        String.format("%02x", value & 0xff)
-                );
+                result.append(String.format("%02x", value & 0xff));
             }
 
             return result.toString();
 
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(
-                    "Алгоритм SHA-256 недоступен.",
-                    e
-            );
+            throw new IllegalStateException("Алгоритм SHA-256 недоступен.", e);
         }
     }
 
@@ -1087,18 +739,14 @@ public class DataImportService {
             long operationsToImport,
             long operationsAlreadyPresent,
             long budgetsToImport,
-            long budgetsAlreadyPresent
-    ) {
-    }
+            long budgetsAlreadyPresent) {}
 
     public record ImportResult(
             int categoriesCreated,
             int operationsImported,
             long operationsSkipped,
             int budgetsImported,
-            long budgetsSkipped
-    ) {
-    }
+            long budgetsSkipped) {}
 
     public static final class PreparedImport {
 
@@ -1117,8 +765,7 @@ public class DataImportService {
                 String rawDigest,
                 String fingerprint,
                 ImportPlan plan,
-                ImportPreview preview
-        ) {
+                ImportPreview preview) {
             this.userId = userId;
             this.walletId = walletId;
             this.sourceFile = sourceFile;
@@ -1135,25 +782,12 @@ public class DataImportService {
 
     // ==================== ВНУТРЕННИЕ МОДЕЛИ ПЛАНА ====================
 
-    private record CategoryKey(
-            String normalizedName,
-            OperationType type
-    ) {
-    }
+    private record CategoryKey(String normalizedName, OperationType type) {}
 
     private record OperationSignature(
-            LocalDateTime createdAt,
-            String normalizedAmount,
-            OperationType type,
-            long categoryId
-    ) {
-    }
+            LocalDateTime createdAt, String normalizedAmount, OperationType type, long categoryId) {}
 
-    private record BudgetKey(
-            long sourceCategoryId,
-            YearMonth period
-    ) {
-    }
+    private record BudgetKey(long sourceCategoryId, YearMonth period) {}
 
     private static final class PlannedCategory {
 
@@ -1162,12 +796,7 @@ public class DataImportService {
         private final OperationType type;
         private final Long targetCategoryId;
 
-        private PlannedCategory(
-                long sourceCategoryId,
-                String name,
-                OperationType type,
-                Long targetCategoryId
-        ) {
+        private PlannedCategory(long sourceCategoryId, String name, OperationType type, Long targetCategoryId) {
             this.sourceCategoryId = sourceCategoryId;
             this.name = name;
             this.type = type;
@@ -1190,8 +819,7 @@ public class DataImportService {
                 LocalDateTime createdAt,
                 BigDecimal amount,
                 OperationType type,
-                boolean alreadyPresent
-        ) {
+                boolean alreadyPresent) {
             this.sourceOperationId = sourceOperationId;
             this.sourceCategoryId = sourceCategoryId;
             this.createdAt = createdAt;
@@ -1214,8 +842,7 @@ public class DataImportService {
                 long sourceCategoryId,
                 BigDecimal amount,
                 YearMonth period,
-                boolean alreadyPresent
-        ) {
+                boolean alreadyPresent) {
             this.sourceBudgetId = sourceBudgetId;
             this.sourceCategoryId = sourceCategoryId;
             this.amount = amount;
@@ -1231,10 +858,7 @@ public class DataImportService {
         private final List<PlannedBudget> budgets;
 
         private ImportPlan(
-                List<PlannedCategory> categories,
-                List<PlannedOperation> operations,
-                List<PlannedBudget> budgets
-        ) {
+                List<PlannedCategory> categories, List<PlannedOperation> operations, List<PlannedBudget> budgets) {
             this.categories = categories;
             this.operations = operations;
             this.budgets = budgets;
@@ -1253,8 +877,7 @@ public class DataImportService {
         private List<OperationData> operations;
         private List<BudgetData> budgets;
 
-        private BackupData() {
-        }
+        private BackupData() {}
     }
 
     private static final class CategoryData {
@@ -1263,8 +886,7 @@ public class DataImportService {
         private String name;
         private String type;
 
-        private CategoryData() {
-        }
+        private CategoryData() {}
     }
 
     private static final class OperationData {
@@ -1275,8 +897,7 @@ public class DataImportService {
         private String type;
         private long sourceCategoryId;
 
-        private OperationData() {
-        }
+        private OperationData() {}
     }
 
     private static final class BudgetData {
@@ -1286,8 +907,7 @@ public class DataImportService {
         private String amount;
         private String period;
 
-        private BudgetData() {
-        }
+        private BudgetData() {}
     }
 
     // ==================== DTO КАНОНИЧЕСКОГО ОТПЕЧАТКА ====================
@@ -1326,9 +946,7 @@ public class DataImportService {
         private CanonicalOperation(OperationData source) {
             sourceOperationId = source.sourceOperationId;
             createdAt = LocalDateTime.parse(source.createdAt).toString();
-            amount = new BigDecimal(source.amount)
-                    .stripTrailingZeros()
-                    .toPlainString();
+            amount = new BigDecimal(source.amount).stripTrailingZeros().toPlainString();
             type = source.type;
             sourceCategoryId = source.sourceCategoryId;
         }
@@ -1344,9 +962,7 @@ public class DataImportService {
         private CanonicalBudget(BudgetData source) {
             sourceBudgetId = source.sourceBudgetId;
             sourceCategoryId = source.sourceCategoryId;
-            amount = new BigDecimal(source.amount)
-                    .stripTrailingZeros()
-                    .toPlainString();
+            amount = new BigDecimal(source.amount).stripTrailingZeros().toPlainString();
             period = YearMonth.parse(source.period).toString();
         }
     }

@@ -1,15 +1,15 @@
 package financehelper.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import financehelper.exception.FinanceException;
 import financehelper.model.User;
 import financehelper.repository.memory.InMemoryUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AuthServiceTest {
 
@@ -39,10 +39,7 @@ class AuthServiceTest {
     void loginShouldAuthenticateUserWithCorrectPassword() {
         authService.register("researcher", "SecurePass123".toCharArray());
 
-        User loggedInUser = authService.login(
-                "researcher",
-                "SecurePass123".toCharArray()
-        );
+        User loggedInUser = authService.login("researcher", "SecurePass123".toCharArray());
 
         assertEquals("researcher", loggedInUser.getLogin());
         assertTrue(authService.isAuthenticated());
@@ -54,10 +51,7 @@ class AuthServiceTest {
         authService.register("researcher", "SecurePass123".toCharArray());
         char[] incorrectPassword = "WrongPass123".toCharArray();
 
-        assertThrows(
-                FinanceException.class,
-                () -> authService.login("researcher", incorrectPassword)
-        );
+        assertThrows(FinanceException.class, () -> authService.login("researcher", incorrectPassword));
 
         assertFalse(authService.isAuthenticated());
         assertEquals('\0', incorrectPassword[0]);
@@ -67,12 +61,6 @@ class AuthServiceTest {
     void registerShouldRejectDuplicateLoginIgnoringCase() {
         authService.register("Researcher", "SecurePass123".toCharArray());
 
-        assertThrows(
-                FinanceException.class,
-                () -> authService.register(
-                        "researcher",
-                        "AnotherPass123".toCharArray()
-                )
-        );
+        assertThrows(FinanceException.class, () -> authService.register("researcher", "AnotherPass123".toCharArray()));
     }
 }

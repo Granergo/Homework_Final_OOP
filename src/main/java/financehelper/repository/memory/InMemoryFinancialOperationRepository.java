@@ -1,43 +1,32 @@
-
 package financehelper.repository.memory;
 
 import financehelper.model.FinancialOperation;
 import financehelper.model.TransferIntegrityValidator;
-import financehelper.model.OperationType;
 import financehelper.repository.FinancialOperationRepository;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class InMemoryFinancialOperationRepository
-        implements FinancialOperationRepository {
+public class InMemoryFinancialOperationRepository implements FinancialOperationRepository {
 
-    private final Map<Long, FinancialOperation> operations =
-            new LinkedHashMap<>();
+    private final Map<Long, FinancialOperation> operations = new LinkedHashMap<>();
 
     // ==================== СОХРАНЕНИЕ ОБЫЧНОЙ ОПЕРАЦИИ ====================
 
     @Override
     public synchronized void save(FinancialOperation operation) {
         if (operation == null) {
-            throw new IllegalArgumentException(
-                    "Финансовая операция не может быть пустой."
-            );
+            throw new IllegalArgumentException("Финансовая операция не может быть пустой.");
         }
 
         if (operation.isTransfer()) {
             throw new IllegalArgumentException(
-                    "Операции перевода можно сохранять "
-                            + "только парным методом saveTransferPair()."
-            );
+                    "Операции перевода можно сохранять " + "только парным методом saveTransferPair().");
         }
 
         if (operations.containsKey(operation.getId())) {
-            throw new IllegalStateException(
-                    "Операция с таким идентификатором уже существует."
-            );
+            throw new IllegalStateException("Операция с таким идентификатором уже существует.");
         }
 
         operations.put(operation.getId(), operation);
@@ -46,31 +35,20 @@ public class InMemoryFinancialOperationRepository
     // ==================== АТОМАРНОЕ СОХРАНЕНИЕ ПЕРЕВОДА ====================
 
     @Override
-    public synchronized void saveTransferPair(
-            FinancialOperation expense,
-            FinancialOperation income
-    ) {
+    public synchronized void saveTransferPair(FinancialOperation expense, FinancialOperation income) {
         TransferIntegrityValidator.validatePair(expense, income);
 
         // Проверяем оба ID до первой записи.
-        if (operations.containsKey(expense.getId())
-                || operations.containsKey(income.getId())) {
-            throw new IllegalStateException(
-                    "Одна из операций перевода уже существует."
-            );
+        if (operations.containsKey(expense.getId()) || operations.containsKey(income.getId())) {
+            throw new IllegalStateException("Одна из операций перевода уже существует.");
         }
 
         // Один transferId нельзя использовать повторно.
-        boolean transferAlreadyExists = operations.values()
-                .stream()
-                .anyMatch(operation ->
-                        operation.getTransferId() == expense.getTransferId()
-                );
+        boolean transferAlreadyExists = operations.values().stream()
+                .anyMatch(operation -> operation.getTransferId() == expense.getTransferId());
 
         if (transferAlreadyExists) {
-            throw new IllegalStateException(
-                    "Перевод с таким идентификатором уже существует."
-            );
+            throw new IllegalStateException("Перевод с таким идентификатором уже существует.");
         }
 
         // Обе записи добавляются под одной блокировкой.
@@ -83,29 +61,21 @@ public class InMemoryFinancialOperationRepository
     @Override
     public synchronized void update(FinancialOperation operation) {
         if (operation == null) {
-            throw new IllegalArgumentException(
-                    "Финансовая операция не может быть пустой."
-            );
+            throw new IllegalArgumentException("Финансовая операция не может быть пустой.");
         }
 
         FinancialOperation existing = operations.get(operation.getId());
 
         if (existing == null) {
-            throw new IllegalStateException(
-                    "Операция для обновления не найдена."
-            );
+            throw new IllegalStateException("Операция для обновления не найдена.");
         }
 
         if (existing.isTransfer() || operation.isTransfer()) {
-            throw new IllegalStateException(
-                    "Нельзя независимо изменять операцию перевода."
-            );
+            throw new IllegalStateException("Нельзя независимо изменять операцию перевода.");
         }
 
         if (existing.getWalletId() != operation.getWalletId()) {
-            throw new IllegalStateException(
-                    "Нельзя перенести операцию в другой кошелёк."
-            );
+            throw new IllegalStateException("Нельзя перенести операцию в другой кошелёк.");
         }
 
         operations.put(operation.getId(), operation);
@@ -116,9 +86,7 @@ public class InMemoryFinancialOperationRepository
     @Override
     public synchronized boolean deleteById(long id) {
         if (id <= 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор операции должен быть положительным."
-            );
+            throw new IllegalArgumentException("Идентификатор операции должен быть положительным.");
         }
 
         FinancialOperation existing = operations.get(id);
@@ -128,9 +96,7 @@ public class InMemoryFinancialOperationRepository
         }
 
         if (existing.isTransfer()) {
-            throw new IllegalStateException(
-                    "Нельзя независимо удалять операцию перевода."
-            );
+            throw new IllegalStateException("Нельзя независимо удалять операцию перевода.");
         }
 
         operations.remove(id);
@@ -142,9 +108,7 @@ public class InMemoryFinancialOperationRepository
     @Override
     public synchronized Optional<FinancialOperation> findById(long id) {
         if (id <= 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор операции должен быть положительным."
-            );
+            throw new IllegalArgumentException("Идентификатор операции должен быть положительным.");
         }
 
         return Optional.ofNullable(operations.get(id));
@@ -153,20 +117,13 @@ public class InMemoryFinancialOperationRepository
     // ==================== ПОИСК ПО КОШЕЛЬКУ ====================
 
     @Override
-    public synchronized List<FinancialOperation> findByWalletId(
-            long walletId
-    ) {
+    public synchronized List<FinancialOperation> findByWalletId(long walletId) {
         if (walletId <= 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор кошелька должен быть положительным."
-            );
+            throw new IllegalArgumentException("Идентификатор кошелька должен быть положительным.");
         }
 
-        return operations.values()
-                .stream()
-                .filter(operation ->
-                        operation.getWalletId() == walletId
-                )
+        return operations.values().stream()
+                .filter(operation -> operation.getWalletId() == walletId)
                 .toList();
     }
 
@@ -175,16 +132,10 @@ public class InMemoryFinancialOperationRepository
     @Override
     public synchronized boolean existsByCategoryId(long categoryId) {
         if (categoryId <= 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор категории должен быть положительным."
-            );
+            throw new IllegalArgumentException("Идентификатор категории должен быть положительным.");
         }
 
-        return operations.values()
-                .stream()
-                .anyMatch(operation ->
-                        operation.getCategoryId() == categoryId
-                );
+        return operations.values().stream().anyMatch(operation -> operation.getCategoryId() == categoryId);
     }
 
     // ==================== ПОЛУЧЕНИЕ ВСЕХ ОПЕРАЦИЙ ====================

@@ -11,7 +11,6 @@ import financehelper.repository.BudgetRepository;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
 import financehelper.repository.WalletRepository;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -33,24 +32,19 @@ public class DataExportService {
     private final WalletRepository walletRepository;
     private final BudgetRepository budgetRepository;
 
-    private final Gson gson = new GsonBuilder()
-            .setPrettyPrinting()
-            .disableHtmlEscaping()
-            .create();
+    private final Gson gson =
+            new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     public DataExportService(
             FinancialOperationRepository operationRepository,
             CategoryRepository categoryRepository,
             WalletRepository walletRepository,
-            BudgetRepository budgetRepository
-    ) {
+            BudgetRepository budgetRepository) {
         if (operationRepository == null
                 || categoryRepository == null
                 || walletRepository == null
                 || budgetRepository == null) {
-            throw new IllegalArgumentException(
-                    "Репозитории экспорта не должны быть пустыми."
-            );
+            throw new IllegalArgumentException("Репозитории экспорта не должны быть пустыми.");
         }
 
         this.operationRepository = operationRepository;
@@ -61,40 +55,29 @@ public class DataExportService {
 
     // ==================== ЭКСПОРТ ОПЕРАЦИЙ В CSV ====================
 
-    public int exportOperationsToCsv(
-            long userId,
-            Path outputPath
-    ) throws IOException {
+    public int exportOperationsToCsv(long userId, Path outputPath) throws IOException {
 
         Wallet wallet = findUserWallet(userId);
         validateOutputPath(outputPath);
 
-        List<Category> categories =
-                categoryRepository.findAvailableForUser(userId);
+        List<Category> categories = categoryRepository.findAvailableForUser(userId);
 
-        List<FinancialOperation> operations =
-                getSortedOperations(wallet.getId());
+        List<FinancialOperation> operations = getSortedOperations(wallet.getId());
 
         StringBuilder csv = new StringBuilder();
 
         // BOM помогает Excel корректно определить UTF-8.
         csv.append('\uFEFF');
 
-        csv.append(
-                "operation_id,created_at,type,amount,category_id,category_name\r\n"
-        );
+        csv.append("operation_id,created_at,type,amount,category_id,category_name\r\n");
 
         for (FinancialOperation operation : operations) {
 
             String categoryName = categories.stream()
-                    .filter(category ->
-                            category.getId() == operation.getCategoryId()
-                    )
+                    .filter(category -> category.getId() == operation.getCategoryId())
                     .map(Category::getName)
                     .findFirst()
-                    .orElse(
-                            "Категория #" + operation.getCategoryId()
-                    );
+                    .orElse("Категория #" + operation.getCategoryId());
 
             csv.append(csvField(operation.getId()))
                     .append(',')
@@ -117,29 +100,18 @@ public class DataExportService {
 
     // ==================== ЭКСПОРТ ДАННЫХ В JSON ====================
 
-    public ExportSummary exportUserDataToJson(
-            long userId,
-            Path outputPath
-    ) throws IOException {
+    public ExportSummary exportUserDataToJson(long userId, Path outputPath) throws IOException {
 
         Wallet wallet = findUserWallet(userId);
         validateOutputPath(outputPath);
 
-        List<Category> categories =
-                categoryRepository.findAvailableForUser(userId);
+        List<Category> categories = categoryRepository.findAvailableForUser(userId);
 
-        List<FinancialOperation> operations =
-                getSortedOperations(wallet.getId());
+        List<FinancialOperation> operations = getSortedOperations(wallet.getId());
 
-        List<Budget> budgets = budgetRepository.findAll()
-                .stream()
-                .filter(budget ->
-                        budget.getOwnerUserId() == userId
-                )
-                .sorted(
-                        Comparator.comparing(Budget::getPeriod)
-                                .thenComparing(Budget::getCategoryId)
-                )
+        List<Budget> budgets = budgetRepository.findAll().stream()
+                .filter(budget -> budget.getOwnerUserId() == userId)
+                .sorted(Comparator.comparing(Budget::getPeriod).thenComparing(Budget::getCategoryId))
                 .toList();
 
         BackupData backup = new BackupData();
@@ -148,27 +120,17 @@ public class DataExportService {
         backup.version = FORMAT_VERSION;
         backup.exportedAt = LocalDateTime.now().toString();
 
-        backup.categories = categories.stream()
-                .map(CategoryData::new)
-                .toList();
+        backup.categories = categories.stream().map(CategoryData::new).toList();
 
-        backup.operations = operations.stream()
-                .map(OperationData::new)
-                .toList();
+        backup.operations = operations.stream().map(OperationData::new).toList();
 
-        backup.budgets = budgets.stream()
-                .map(BudgetData::new)
-                .toList();
+        backup.budgets = budgets.stream().map(BudgetData::new).toList();
 
         String json = gson.toJson(backup);
 
         writeAtomically(outputPath, json);
 
-        return new ExportSummary(
-                categories.size(),
-                operations.size(),
-                budgets.size()
-        );
+        return new ExportSummary(categories.size(), operations.size(), budgets.size());
     }
 
     // ==================== ПОЛУЧЕНИЕ ДАННЫХ ПОЛЬЗОВАТЕЛЯ ====================
@@ -176,29 +138,17 @@ public class DataExportService {
     private Wallet findUserWallet(long userId) {
 
         if (userId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор пользователя."
-            );
+            throw new FinanceException("Некорректный идентификатор пользователя.");
         }
 
-        return walletRepository.findByOwnerUserId(userId)
-                .orElseThrow(() -> new FinanceException(
-                        "Кошелёк пользователя не найден."
-                ));
+        return walletRepository
+                .findByOwnerUserId(userId)
+                .orElseThrow(() -> new FinanceException("Кошелёк пользователя не найден."));
     }
 
-    private List<FinancialOperation> getSortedOperations(
-            long walletId
-    ) {
-        return operationRepository.findByWalletId(walletId)
-                .stream()
-                .sorted(
-                        Comparator.comparing(
-                                FinancialOperation::getCreatedAt
-                        ).thenComparing(
-                                FinancialOperation::getId
-                        )
-                )
+    private List<FinancialOperation> getSortedOperations(long walletId) {
+        return operationRepository.findByWalletId(walletId).stream()
+                .sorted(Comparator.comparing(FinancialOperation::getCreatedAt).thenComparing(FinancialOperation::getId))
                 .toList();
     }
 
@@ -207,71 +157,46 @@ public class DataExportService {
     private String csvField(Object value) {
         String text = String.valueOf(value);
 
-        return "\""
-                + text.replace("\"", "\"\"")
-                + "\"";
+        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
     // ==================== ПРОВЕРКА ПУТИ ====================
 
-    private void validateOutputPath(Path outputPath)
-            throws IOException {
+    private void validateOutputPath(Path outputPath) throws IOException {
 
         if (outputPath == null) {
-            throw new IllegalArgumentException(
-                    "Путь для экспорта не указан."
-            );
+            throw new IllegalArgumentException("Путь для экспорта не указан.");
         }
 
-        Path normalizedPath = outputPath
-                .toAbsolutePath()
-                .normalize();
+        Path normalizedPath = outputPath.toAbsolutePath().normalize();
 
-        Path mainStoragePath = Path.of(
-                "data",
-                "financehelper.json"
-        ).toAbsolutePath().normalize();
+        Path mainStoragePath =
+                Path.of("data", "financehelper.json").toAbsolutePath().normalize();
 
         if (normalizedPath.equals(mainStoragePath)) {
-            throw new IOException(
-                    "Нельзя перезаписать основное хранилище приложения."
-            );
+            throw new IOException("Нельзя перезаписать основное хранилище приложения.");
         }
 
-        if (Files.exists(normalizedPath)
-                && Files.isDirectory(normalizedPath)) {
-            throw new IOException(
-                    "Вместо файла указан каталог."
-            );
+        if (Files.exists(normalizedPath) && Files.isDirectory(normalizedPath)) {
+            throw new IOException("Вместо файла указан каталог.");
         }
     }
 
     // ==================== БЕЗОПАСНАЯ ЗАПИСЬ ФАЙЛА ====================
 
-    private void writeAtomically(
-            Path outputPath,
-            String content
-    ) throws IOException {
+    private void writeAtomically(Path outputPath, String content) throws IOException {
 
-        Path normalizedPath = outputPath
-                .toAbsolutePath()
-                .normalize();
+        Path normalizedPath = outputPath.toAbsolutePath().normalize();
 
         Path parent = normalizedPath.getParent();
 
         if (parent == null) {
-            throw new IOException(
-                    "Не удалось определить каталог для сохранения."
-            );
+            throw new IOException("Не удалось определить каталог для сохранения.");
         }
 
         Files.createDirectories(parent);
 
-        Path temporaryFile = Files.createTempFile(
-                parent,
-                "financehelper-export-",
-                ".tmp"
-        );
+        Path temporaryFile = Files.createTempFile(parent, "financehelper-export-", ".tmp");
 
         boolean moved = false;
 
@@ -281,23 +206,17 @@ public class DataExportService {
                     content,
                     StandardCharsets.UTF_8,
                     StandardOpenOption.WRITE,
-                    StandardOpenOption.TRUNCATE_EXISTING
-            );
+                    StandardOpenOption.TRUNCATE_EXISTING);
 
             try {
                 Files.move(
                         temporaryFile,
                         normalizedPath,
                         StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
+                        StandardCopyOption.REPLACE_EXISTING);
 
             } catch (AtomicMoveNotSupportedException e) {
-                Files.move(
-                        temporaryFile,
-                        normalizedPath,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
+                Files.move(temporaryFile, normalizedPath, StandardCopyOption.REPLACE_EXISTING);
             }
 
             moved = true;
@@ -311,12 +230,7 @@ public class DataExportService {
 
     // ==================== РЕЗУЛЬТАТ ЭКСПОРТА ====================
 
-    public record ExportSummary(
-            int categoryCount,
-            int operationCount,
-            int budgetCount
-    ) {
-    }
+    public record ExportSummary(int categoryCount, int operationCount, int budgetCount) {}
 
     // ==================== DTO ДЛЯ JSON ====================
 

@@ -1,7 +1,6 @@
 package financehelper.repository;
 
 import financehelper.model.FinancialOperation;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -19,10 +18,7 @@ public interface FinancialOperationRepository {
      *
      * Метод должен сохранить обе операции либо ни одной.
      */
-    void saveTransferPair(
-            FinancialOperation expense,
-            FinancialOperation income
-    );
+    void saveTransferPair(FinancialOperation expense, FinancialOperation income);
 
     // Обновление существующей операции.
     void update(FinancialOperation operation);

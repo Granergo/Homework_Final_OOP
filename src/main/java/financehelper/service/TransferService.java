@@ -7,17 +7,13 @@ import financehelper.model.User;
 import financehelper.model.Wallet;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.UserRepository;
-
 import java.math.BigDecimal;
-import java.util.Objects;
 
 public class TransferService {
 
-    private static final String EXPENSE_CATEGORY_NAME =
-            "Прочие расходы";
+    private static final String EXPENSE_CATEGORY_NAME = "Прочие расходы";
 
-    private static final String INCOME_CATEGORY_NAME =
-            "Прочие доходы";
+    private static final String INCOME_CATEGORY_NAME = "Прочие доходы";
 
     private final UserRepository userRepository;
     private final WalletService walletService;
@@ -28,15 +24,9 @@ public class TransferService {
             UserRepository userRepository,
             WalletService walletService,
             FinanceService financeService,
-            CategoryRepository categoryRepository
-    ) {
-        if (userRepository == null
-                || walletService == null
-                || financeService == null
-                || categoryRepository == null) {
-            throw new IllegalArgumentException(
-                    "Сервисы и репозитории переводов не должны быть пустыми."
-            );
+            CategoryRepository categoryRepository) {
+        if (userRepository == null || walletService == null || financeService == null || categoryRepository == null) {
+            throw new IllegalArgumentException("Сервисы и репозитории переводов не должны быть пустыми.");
         }
 
         this.userRepository = userRepository;
@@ -52,69 +42,43 @@ public class TransferService {
      *
      * На этом этапе финансовые операции не создаются.
      */
-    public synchronized PreparedTransfer prepareTransfer(
-            long senderUserId,
-            String recipientLogin,
-            BigDecimal amount
-    ) {
+    public synchronized PreparedTransfer prepareTransfer(long senderUserId, String recipientLogin, BigDecimal amount) {
         validateUserId(senderUserId);
         validateAmount(amount);
 
         if (recipientLogin == null || recipientLogin.isBlank()) {
-            throw new FinanceException(
-                    "Введите логин получателя."
-            );
+            throw new FinanceException("Введите логин получателя.");
         }
 
         User sender = findUserById(senderUserId);
 
-        User recipient = userRepository.findByLogin(
-                        recipientLogin.trim()
-                )
-                .orElseThrow(() -> new FinanceException(
-                        "Пользователь с указанным логином не найден."
-                ));
+        User recipient = userRepository
+                .findByLogin(recipientLogin.trim())
+                .orElseThrow(() -> new FinanceException("Пользователь с указанным логином не найден."));
 
         if (sender.getId() == recipient.getId()) {
-            throw new FinanceException(
-                    "Нельзя выполнить перевод самому себе."
-            );
+            throw new FinanceException("Нельзя выполнить перевод самому себе.");
         }
 
         Wallet senderWallet = findWallet(sender.getId());
         Wallet recipientWallet = findWallet(recipient.getId());
 
-        Category expenseCategory = findSystemCategory(
-                OperationType.EXPENSE,
-                EXPENSE_CATEGORY_NAME
-        );
+        Category expenseCategory = findSystemCategory(OperationType.EXPENSE, EXPENSE_CATEGORY_NAME);
 
-        Category incomeCategory = findSystemCategory(
-                OperationType.INCOME,
-                INCOME_CATEGORY_NAME
-        );
+        Category incomeCategory = findSystemCategory(OperationType.INCOME, INCOME_CATEGORY_NAME);
 
-        BigDecimal senderBalance =
-                financeService.getBalance(senderWallet.getId());
+        BigDecimal senderBalance = financeService.getBalance(senderWallet.getId());
 
-        BigDecimal recipientBalance =
-                financeService.getBalance(recipientWallet.getId());
+        BigDecimal recipientBalance = financeService.getBalance(recipientWallet.getId());
 
         if (senderBalance.compareTo(amount) < 0) {
-            throw new FinanceException(
-                    "Недостаточно средств для выполнения перевода. "
-                            + "Доступно: " + senderBalance.toPlainString()
-                            + ", требуется: " + amount.toPlainString()
-            );
+            throw new FinanceException("Недостаточно средств для выполнения перевода. "
+                    + "Доступно: " + senderBalance.toPlainString()
+                    + ", требуется: " + amount.toPlainString());
         }
 
-        TransferPreview preview = new TransferPreview(
-                sender.getLogin(),
-                recipient.getLogin(),
-                amount,
-                senderBalance,
-                recipientBalance
-        );
+        TransferPreview preview =
+                new TransferPreview(sender.getLogin(), recipient.getLogin(), amount, senderBalance, recipientBalance);
 
         return new PreparedTransfer(
                 sender.getId(),
@@ -124,8 +88,7 @@ public class TransferService {
                 expenseCategory.getId(),
                 incomeCategory.getId(),
                 amount,
-                preview
-        );
+                preview);
     }
 
     // ==================== ВЫПОЛНЕНИЕ ПЕРЕВОДА ====================
@@ -137,27 +100,17 @@ public class TransferService {
      * Достаточность средств проверяется внутри FinanceService
      * непосредственно перед атомарным сохранением операций.
      */
-    public synchronized TransferResult executeTransfer(
-            PreparedTransfer preparedTransfer
-    ) {
+    public synchronized TransferResult executeTransfer(PreparedTransfer preparedTransfer) {
         if (preparedTransfer == null) {
-            throw new FinanceException(
-                    "Данные подготовленного перевода отсутствуют."
-            );
+            throw new FinanceException("Данные подготовленного перевода отсутствуют.");
         }
 
-        User sender = findUserById(
-                preparedTransfer.senderUserId
-        );
+        User sender = findUserById(preparedTransfer.senderUserId);
 
-        User recipient = findUserById(
-                preparedTransfer.recipientUserId
-        );
+        User recipient = findUserById(preparedTransfer.recipientUserId);
 
         if (sender.getId() == recipient.getId()) {
-            throw new FinanceException(
-                    "Нельзя выполнить перевод самому себе."
-            );
+            throw new FinanceException("Нельзя выполнить перевод самому себе.");
         }
 
         Wallet senderWallet = findWallet(sender.getId());
@@ -165,28 +118,20 @@ public class TransferService {
 
         // Проверяем, что кошельки не изменились после предварительного просмотра.
         if (senderWallet.getId() != preparedTransfer.senderWalletId
-                || recipientWallet.getId()
-                != preparedTransfer.recipientWalletId) {
-            throw new FinanceException(
-                    "Данные кошельков изменились. "
-                            + "Подготовьте перевод повторно."
-            );
+                || recipientWallet.getId() != preparedTransfer.recipientWalletId) {
+            throw new FinanceException("Данные кошельков изменились. " + "Подготовьте перевод повторно.");
         }
 
-        FinanceService.TransferOperations operations =
-                financeService.createTransferOperations(
-                        senderWallet.getId(),
-                        recipientWallet.getId(),
-                        preparedTransfer.amount,
-                        preparedTransfer.expenseCategoryId,
-                        preparedTransfer.incomeCategoryId
-                );
+        FinanceService.TransferOperations operations = financeService.createTransferOperations(
+                senderWallet.getId(),
+                recipientWallet.getId(),
+                preparedTransfer.amount,
+                preparedTransfer.expenseCategoryId,
+                preparedTransfer.incomeCategoryId);
 
-        BigDecimal senderBalanceAfter =
-                financeService.getBalance(senderWallet.getId());
+        BigDecimal senderBalanceAfter = financeService.getBalance(senderWallet.getId());
 
-        BigDecimal recipientBalanceAfter =
-                financeService.getBalance(recipientWallet.getId());
+        BigDecimal recipientBalanceAfter = financeService.getBalance(recipientWallet.getId());
 
         return new TransferResult(
                 sender.getLogin(),
@@ -196,71 +141,48 @@ public class TransferService {
                 operations.expense().getId(),
                 operations.income().getId(),
                 senderBalanceAfter,
-                recipientBalanceAfter
-        );
+                recipientBalanceAfter);
     }
 
     // ==================== ПОЛЬЗОВАТЕЛИ ====================
 
     private User findUserById(long userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new FinanceException(
-                        "Пользователь не найден."
-                ));
+        return userRepository.findById(userId).orElseThrow(() -> new FinanceException("Пользователь не найден."));
     }
 
     private void validateUserId(long userId) {
         if (userId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор отправителя."
-            );
+            throw new FinanceException("Некорректный идентификатор отправителя.");
         }
     }
 
     // ==================== КОШЕЛЬКИ ====================
 
     private Wallet findWallet(long userId) {
-        return walletService.findByOwnerUserId(userId)
-                .orElseThrow(() -> new FinanceException(
-                        "У пользователя с ID " + userId
-                                + " отсутствует кошелёк."
-                ));
+        return walletService
+                .findByOwnerUserId(userId)
+                .orElseThrow(() -> new FinanceException("У пользователя с ID " + userId + " отсутствует кошелёк."));
     }
 
     // ==================== СИСТЕМНЫЕ КАТЕГОРИИ ====================
 
-    private Category findSystemCategory(
-            OperationType type,
-            String categoryName
-    ) {
-        return categoryRepository.findByType(type)
-                .stream()
+    private Category findSystemCategory(OperationType type, String categoryName) {
+        return categoryRepository.findByType(type).stream()
                 .filter(Category::isSystemCategory)
-                .filter(category ->
-                        category.getName().equalsIgnoreCase(categoryName)
-                )
+                .filter(category -> category.getName().equalsIgnoreCase(categoryName))
                 .findFirst()
-                .orElseThrow(() -> new FinanceException(
-                        "Не найдена системная категория \""
-                                + categoryName + "\"."
-                ));
+                .orElseThrow(() -> new FinanceException("Не найдена системная категория \"" + categoryName + "\"."));
     }
 
     // ==================== ПРОВЕРКА СУММЫ ====================
 
     private void validateAmount(BigDecimal amount) {
-        if (amount == null
-                || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new FinanceException(
-                    "Сумма перевода должна быть больше нуля."
-            );
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new FinanceException("Сумма перевода должна быть больше нуля.");
         }
 
         if (amount.stripTrailingZeros().scale() > 2) {
-            throw new FinanceException(
-                    "Сумма перевода не может содержать "
-                            + "более двух знаков после запятой."
-            );
+            throw new FinanceException("Сумма перевода не может содержать " + "более двух знаков после запятой.");
         }
     }
 
@@ -271,9 +193,7 @@ public class TransferService {
             String recipientLogin,
             BigDecimal amount,
             BigDecimal senderBalanceBefore,
-            BigDecimal recipientBalanceBefore
-    ) {
-    }
+            BigDecimal recipientBalanceBefore) {}
 
     public record TransferResult(
             String senderLogin,
@@ -283,9 +203,7 @@ public class TransferService {
             long senderOperationId,
             long recipientOperationId,
             BigDecimal senderBalanceAfter,
-            BigDecimal recipientBalanceAfter
-    ) {
-    }
+            BigDecimal recipientBalanceAfter) {}
 
     /**
      * Неизменяемый объект подготовленного перевода.
@@ -316,8 +234,7 @@ public class TransferService {
                 long expenseCategoryId,
                 long incomeCategoryId,
                 BigDecimal amount,
-                TransferPreview preview
-        ) {
+                TransferPreview preview) {
             this.senderUserId = senderUserId;
             this.recipientUserId = recipientUserId;
             this.senderWalletId = senderWalletId;

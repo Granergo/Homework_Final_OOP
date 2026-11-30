@@ -1,4 +1,3 @@
-
 package financehelper.ui;
 
 import financehelper.model.Category;
@@ -6,7 +5,6 @@ import financehelper.model.FinancialOperation;
 import financehelper.model.OperationType;
 import financehelper.model.User;
 import financehelper.model.Wallet;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -21,18 +19,14 @@ public class ConsoleMenu {
 
     private final Scanner scanner;
 
-    private static final DateTimeFormatter DATE_FORMAT =
-            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private static final DateTimeFormatter INPUT_DATE_FORMAT =
-            DateTimeFormatter.ofPattern("dd.MM.uuuu")
-                    .withResolverStyle(ResolverStyle.STRICT);
+            DateTimeFormatter.ofPattern("dd.MM.uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     public ConsoleMenu(Scanner scanner) {
         if (scanner == null) {
-            throw new IllegalArgumentException(
-                    "Сканер ввода не может быть пустым."
-            );
+            throw new IllegalArgumentException("Сканер ввода не может быть пустым.");
         }
 
         this.scanner = scanner;
@@ -192,15 +186,8 @@ public class ConsoleMenu {
 
     // ==================== ВЫБОР КАТЕГОРИИ ====================
 
-    public void showCategoriesForSelection(
-            List<Category> categories,
-            OperationType type
-    ) {
-        printHeader(
-                type == OperationType.INCOME
-                        ? "КАТЕГОРИИ ДОХОДОВ"
-                        : "КАТЕГОРИИ РАСХОДОВ"
-        );
+    public void showCategoriesForSelection(List<Category> categories, OperationType type) {
+        printHeader(type == OperationType.INCOME ? "КАТЕГОРИИ ДОХОДОВ" : "КАТЕГОРИИ РАСХОДОВ");
 
         if (categories == null || categories.isEmpty()) {
             System.out.println("Доступные категории отсутствуют.");
@@ -209,19 +196,13 @@ public class ConsoleMenu {
         }
 
         for (Category category : categories) {
-            System.out.printf(
-                    "%d. %s%n",
-                    category.getId(),
-                    category.getName()
-            );
+            System.out.printf("%d. %s%n", category.getId(), category.getName());
         }
 
         System.out.println();
     }
 
-    public void showAllCategoriesForSelection(
-            List<Category> categories
-    ) {
+    public void showAllCategoriesForSelection(List<Category> categories) {
         printHeader("ВЫБОР КАТЕГОРИИ");
 
         if (categories == null || categories.isEmpty()) {
@@ -231,16 +212,9 @@ public class ConsoleMenu {
         }
 
         for (Category category : categories) {
-            String type = category.getType() == OperationType.INCOME
-                    ? "Доход"
-                    : "Расход";
+            String type = category.getType() == OperationType.INCOME ? "Доход" : "Расход";
 
-            System.out.printf(
-                    "%d. %s (%s)%n",
-                    category.getId(),
-                    category.getName(),
-                    type
-            );
+            System.out.printf("%d. %s (%s)%n", category.getId(), category.getName(), type);
         }
 
         System.out.println();
@@ -252,9 +226,7 @@ public class ConsoleMenu {
         }
 
         while (true) {
-            System.out.print(
-                    "Введите номер категории (0 - отмена): "
-            );
+            System.out.print("Введите номер категории (0 - отмена): ");
 
             if (!scanner.hasNextLine()) {
                 return null;
@@ -269,23 +241,16 @@ public class ConsoleMenu {
                     return null;
                 }
 
-                boolean exists = categories.stream()
-                        .anyMatch(category ->
-                                category.getId() == categoryId
-                        );
+                boolean exists = categories.stream().anyMatch(category -> category.getId() == categoryId);
 
                 if (exists) {
                     return categoryId;
                 }
 
-                System.out.println(
-                        "Ошибка: выберите категорию из списка."
-                );
+                System.out.println("Ошибка: выберите категорию из списка.");
 
             } catch (NumberFormatException e) {
-                System.out.println(
-                        "Ошибка: необходимо ввести целое число."
-                );
+                System.out.println("Ошибка: необходимо ввести целое число.");
             }
         }
     }
@@ -294,17 +259,13 @@ public class ConsoleMenu {
 
     public BigDecimal readAmount() {
         while (true) {
-            System.out.print(
-                    "Введите сумму (0 - отмена): "
-            );
+            System.out.print("Введите сумму (0 - отмена): ");
 
             if (!scanner.hasNextLine()) {
                 return null;
             }
 
-            String input = scanner.nextLine()
-                    .trim()
-                    .replace(',', '.');
+            String input = scanner.nextLine().trim().replace(',', '.');
 
             if (input.equals("0")) {
                 return null;
@@ -314,25 +275,19 @@ public class ConsoleMenu {
                 BigDecimal amount = new BigDecimal(input);
 
                 if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                    System.out.println(
-                            "Ошибка: сумма должна быть больше нуля."
-                    );
+                    System.out.println("Ошибка: сумма должна быть больше нуля.");
                     continue;
                 }
 
                 if (amount.stripTrailingZeros().scale() > 2) {
-                    System.out.println(
-                            "Ошибка: допускается не более двух знаков после запятой."
-                    );
+                    System.out.println("Ошибка: допускается не более двух знаков после запятой.");
                     continue;
                 }
 
                 return amount;
 
             } catch (NumberFormatException e) {
-                System.out.println(
-                        "Ошибка: введите корректную денежную сумму."
-                );
+                System.out.println("Ошибка: введите корректную денежную сумму.");
             }
         }
     }
@@ -360,14 +315,10 @@ public class ConsoleMenu {
                     return value;
                 }
 
-                System.out.println(
-                        "Ошибка: идентификатор должен быть положительным."
-                );
+                System.out.println("Ошибка: идентификатор должен быть положительным.");
 
             } catch (NumberFormatException e) {
-                System.out.println(
-                        "Ошибка: введите целое положительное число."
-                );
+                System.out.println("Ошибка: введите целое положительное число.");
             }
         }
     }
@@ -392,9 +343,7 @@ public class ConsoleMenu {
                 return LocalDate.parse(input, INPUT_DATE_FORMAT);
 
             } catch (DateTimeParseException e) {
-                System.out.println(
-                        "Ошибка: введите дату в формате ДД.ММ.ГГГГ."
-                );
+                System.out.println("Ошибка: введите дату в формате ДД.ММ.ГГГГ.");
             }
         }
     }
@@ -409,17 +358,13 @@ public class ConsoleMenu {
                 return false;
             }
 
-            String input = scanner.nextLine()
-                    .trim()
-                    .toLowerCase(Locale.ROOT);
+            String input = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
 
-            if (input.equals("д") || input.equals("да")
-                    || input.equals("y") || input.equals("yes")) {
+            if (input.equals("д") || input.equals("да") || input.equals("y") || input.equals("yes")) {
                 return true;
             }
 
-            if (input.equals("н") || input.equals("нет")
-                    || input.equals("n") || input.equals("no")) {
+            if (input.equals("н") || input.equals("нет") || input.equals("n") || input.equals("no")) {
                 return false;
             }
 
@@ -443,34 +388,20 @@ public class ConsoleMenu {
 
     // ==================== ОТОБРАЖЕНИЕ ОПЕРАЦИЙ ====================
 
-    public void showOperationCreated(
-            FinancialOperation operation,
-            String categoryName,
-            BigDecimal balance
-    ) {
+    public void showOperationCreated(FinancialOperation operation, String categoryName, BigDecimal balance) {
         printHeader("ОПЕРАЦИЯ ДОБАВЛЕНА");
 
-        String operationName =
-                operation.getType() == OperationType.INCOME
-                        ? "Доход"
-                        : "Расход";
+        String operationName = operation.getType() == OperationType.INCOME ? "Доход" : "Расход";
 
         System.out.println("Тип операции: " + operationName);
         System.out.println("Номер операции: " + operation.getId());
         System.out.println("Категория: " + categoryName);
-        System.out.println(
-                "Сумма: " + formatAmount(operation.getAmount())
-        );
-        System.out.println(
-                "Новый баланс: " + formatAmount(balance)
-        );
+        System.out.println("Сумма: " + formatAmount(operation.getAmount()));
+        System.out.println("Новый баланс: " + formatAmount(balance));
         System.out.println();
     }
 
-    public void showOperationHistory(
-            List<FinancialOperation> operations,
-            List<Category> categories
-    ) {
+    public void showOperationHistory(List<FinancialOperation> operations, List<Category> categories) {
         printHeader("ИСТОРИЯ ОПЕРАЦИЙ");
 
         if (operations == null || operations.isEmpty()) {
@@ -481,101 +412,62 @@ public class ConsoleMenu {
 
         for (FinancialOperation operation : operations) {
 
-            String operationName =
-                    operation.getType() == OperationType.INCOME
-                            ? "Доход"
-                            : "Расход";
+            String operationName = operation.getType() == OperationType.INCOME ? "Доход" : "Расход";
 
             String categoryName = categories.stream()
-                    .filter(category ->
-                            category.getId() == operation.getCategoryId()
-                    )
+                    .filter(category -> category.getId() == operation.getCategoryId())
                     .map(Category::getName)
                     .findFirst()
-                    .orElse(
-                            "Категория #" + operation.getCategoryId()
-                    );
+                    .orElse("Категория #" + operation.getCategoryId());
 
             System.out.println("----------------------------------------");
             System.out.println("Операция №" + operation.getId());
             System.out.println("Тип: " + operationName);
             System.out.println("Категория: " + categoryName);
-            System.out.println(
-                    "Сумма: " + formatAmount(operation.getAmount())
-            );
-            System.out.println(
-                    "Дата: " + operation.getCreatedAt().format(DATE_FORMAT)
-            );
+            System.out.println("Сумма: " + formatAmount(operation.getAmount()));
+            System.out.println("Дата: " + operation.getCreatedAt().format(DATE_FORMAT));
         }
 
         System.out.println("----------------------------------------");
         System.out.println();
     }
 
-    public void showOperationDetails(
-            FinancialOperation operation,
-            String categoryName
-    ) {
+    public void showOperationDetails(FinancialOperation operation, String categoryName) {
         printHeader("ИНФОРМАЦИЯ ОБ ОПЕРАЦИИ");
 
-        String type = operation.getType() == OperationType.INCOME
-                ? "Доход"
-                : "Расход";
+        String type = operation.getType() == OperationType.INCOME ? "Доход" : "Расход";
 
         System.out.println("Номер операции: " + operation.getId());
         System.out.println("Тип: " + type);
         System.out.println("Категория: " + categoryName);
-        System.out.println(
-                "Сумма: " + formatAmount(operation.getAmount())
-        );
-        System.out.println(
-                "Дата создания: " + operation.getCreatedAt().format(DATE_FORMAT)
-        );
+        System.out.println("Сумма: " + formatAmount(operation.getAmount()));
+        System.out.println("Дата создания: " + operation.getCreatedAt().format(DATE_FORMAT));
         System.out.println();
     }
 
     // ==================== РЕЗУЛЬТАТ РЕДАКТИРОВАНИЯ ====================
 
-    public void showOperationUpdated(
-            FinancialOperation operation,
-            String categoryName,
-            BigDecimal balance
-    ) {
+    public void showOperationUpdated(FinancialOperation operation, String categoryName, BigDecimal balance) {
         printHeader("ОПЕРАЦИЯ ОБНОВЛЕНА");
 
-        String type = operation.getType() == OperationType.INCOME
-                ? "Доход"
-                : "Расход";
+        String type = operation.getType() == OperationType.INCOME ? "Доход" : "Расход";
 
         System.out.println("Номер операции: " + operation.getId());
         System.out.println("Тип: " + type);
         System.out.println("Категория: " + categoryName);
-        System.out.println(
-                "Новая сумма: " + formatAmount(operation.getAmount())
-        );
-        System.out.println(
-                "Текущий баланс: " + formatAmount(balance)
-        );
+        System.out.println("Новая сумма: " + formatAmount(operation.getAmount()));
+        System.out.println("Текущий баланс: " + formatAmount(balance));
         System.out.println();
     }
 
     // ==================== РЕЗУЛЬТАТ УДАЛЕНИЯ ====================
 
-    public void showOperationDeleted(
-            FinancialOperation operation,
-            BigDecimal balance
-    ) {
+    public void showOperationDeleted(FinancialOperation operation, BigDecimal balance) {
         printHeader("ОПЕРАЦИЯ УДАЛЕНА");
 
-        System.out.println(
-                "Операция №" + operation.getId() + " успешно удалена."
-        );
-        System.out.println(
-                "Сумма операции: " + formatAmount(operation.getAmount())
-        );
-        System.out.println(
-                "Текущий баланс: " + formatAmount(balance)
-        );
+        System.out.println("Операция №" + operation.getId() + " успешно удалена.");
+        System.out.println("Сумма операции: " + formatAmount(operation.getAmount()));
+        System.out.println("Текущий баланс: " + formatAmount(balance));
         System.out.println();
     }
 
@@ -584,16 +476,11 @@ public class ConsoleMenu {
     public void showFilterPeriod(LocalDate from, LocalDate to) {
         printHeader("ОПЕРАЦИИ ЗА ПЕРИОД");
 
-        DateTimeFormatter formatter =
-                DateTimeFormatter.ofPattern("dd.MM.yyyy");
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
-        System.out.println(
-                "Начало периода: " + from.format(formatter)
-        );
+        System.out.println("Начало периода: " + from.format(formatter));
 
-        System.out.println(
-                "Конец периода: " + to.format(formatter)
-        );
+        System.out.println("Конец периода: " + to.format(formatter));
 
         System.out.println();
     }
@@ -602,9 +489,7 @@ public class ConsoleMenu {
 
     public String readCategoryName() {
         while (true) {
-            System.out.print(
-                    "Введите название категории (0 - отмена): "
-            );
+            System.out.print("Введите название категории (0 - отмена): ");
 
             if (!scanner.hasNextLine()) {
                 return null;
@@ -617,16 +502,12 @@ public class ConsoleMenu {
             }
 
             if (name.isBlank()) {
-                System.out.println(
-                        "Ошибка: название не может быть пустым."
-                );
+                System.out.println("Ошибка: название не может быть пустым.");
                 continue;
             }
 
             if (name.length() > 50) {
-                System.out.println(
-                        "Ошибка: название не должно превышать 50 символов."
-                );
+                System.out.println("Ошибка: название не должно превышать 50 символов.");
                 continue;
             }
 
@@ -655,10 +536,7 @@ public class ConsoleMenu {
 
     // ==================== СПИСОК КАТЕГОРИЙ ДЛЯ УПРАВЛЕНИЯ ====================
 
-    public void showCategoryList(
-            List<Category> categories,
-            String title
-    ) {
+    public void showCategoryList(List<Category> categories, String title) {
         printHeader(title);
 
         if (categories == null || categories.isEmpty()) {
@@ -669,21 +547,11 @@ public class ConsoleMenu {
 
         for (Category category : categories) {
 
-            String type = category.getType() == OperationType.INCOME
-                    ? "Доход"
-                    : "Расход";
+            String type = category.getType() == OperationType.INCOME ? "Доход" : "Расход";
 
-            String categoryOwner = category.isSystemCategory()
-                    ? "Системная"
-                    : "Пользовательская";
+            String categoryOwner = category.isSystemCategory() ? "Системная" : "Пользовательская";
 
-            System.out.printf(
-                    "%d. %s | %s | %s%n",
-                    category.getId(),
-                    category.getName(),
-                    type,
-                    categoryOwner
-            );
+            System.out.printf("%d. %s | %s | %s%n", category.getId(), category.getName(), type, categoryOwner);
         }
 
         System.out.println();
@@ -697,11 +565,7 @@ public class ConsoleMenu {
         System.out.println("Категория успешно создана.");
         System.out.println("Номер: " + category.getId());
         System.out.println("Название: " + category.getName());
-        System.out.println(
-                "Тип: " + (category.getType() == OperationType.INCOME
-                        ? "Доход"
-                        : "Расход")
-        );
+        System.out.println("Тип: " + (category.getType() == OperationType.INCOME ? "Доход" : "Расход"));
         System.out.println();
     }
 
@@ -752,20 +616,13 @@ public class ConsoleMenu {
 
     // ==================== ОБЗОР КОШЕЛЬКА ====================
 
-    public void showWalletOverview(
-            Wallet wallet,
-            BigDecimal balance
-    ) {
+    public void showWalletOverview(Wallet wallet, BigDecimal balance) {
         printHeader("МОИ ФИНАНСЫ");
 
         System.out.println("Номер кошелька: " + wallet.getId());
-        System.out.println(
-                "Дата создания: " + wallet.getCreatedAt().format(DATE_FORMAT)
-        );
+        System.out.println("Дата создания: " + wallet.getCreatedAt().format(DATE_FORMAT));
         System.out.println();
-        System.out.println(
-                "Текущий баланс: " + formatAmount(balance)
-        );
+        System.out.println("Текущий баланс: " + formatAmount(balance));
         System.out.println();
     }
 
@@ -774,9 +631,7 @@ public class ConsoleMenu {
     public void showHelp() {
         printHeader("СПРАВКА");
 
-        System.out.println(
-                "FINANCEHELPER - приложение для управления личными финансами."
-        );
+        System.out.println("FINANCEHELPER - приложение для управления личными финансами.");
         System.out.println();
         System.out.println("Основные возможности:");
         System.out.println("- Регистрация и авторизация пользователей.");
@@ -809,9 +664,7 @@ public class ConsoleMenu {
     }
 
     public void showFeatureNotImplemented(String feature) {
-        showInformation(
-                "Раздел \"" + feature + "\" пока находится в разработке."
-        );
+        showInformation("Раздел \"" + feature + "\" пока находится в разработке.");
     }
 
     public void showGoodbye() {
@@ -822,9 +675,7 @@ public class ConsoleMenu {
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
 
     private String formatAmount(BigDecimal amount) {
-        return amount
-                .setScale(2, RoundingMode.HALF_UP)
-                .toPlainString() + " ₽";
+        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString() + " ₽";
     }
 
     private void printHeader(String title) {
@@ -853,14 +704,10 @@ public class ConsoleMenu {
                     return choice;
                 }
 
-                System.out.println(
-                        "Ошибка: выберите число от " + min + " до " + max + "."
-                );
+                System.out.println("Ошибка: выберите число от " + min + " до " + max + ".");
 
             } catch (NumberFormatException e) {
-                System.out.println(
-                        "Ошибка: необходимо ввести целое число."
-                );
+                System.out.println("Ошибка: необходимо ввести целое число.");
             }
         }
     }

@@ -2,7 +2,6 @@ package financehelper.ui;
 
 import financehelper.service.DataExportService;
 import financehelper.service.DataImportService;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -17,19 +16,10 @@ public class DataExchangeConsoleController {
     private final DataImportService importService;
 
     public DataExchangeConsoleController(
-            Scanner scanner,
-            ConsoleMenu menu,
-            DataExportService exportService,
-            DataImportService importService
-    ) {
-        if (scanner == null
-                || menu == null
-                || exportService == null
-                || importService == null) {
+            Scanner scanner, ConsoleMenu menu, DataExportService exportService, DataImportService importService) {
+        if (scanner == null || menu == null || exportService == null || importService == null) {
             throw new IllegalArgumentException(
-                    "Параметры управления импортом и экспортом "
-                            + "не должны быть пустыми."
-            );
+                    "Параметры управления импортом и экспортом " + "не должны быть пустыми.");
         }
 
         this.scanner = scanner;
@@ -47,7 +37,6 @@ public class DataExchangeConsoleController {
             int choice = menu.showDataMenu();
 
             switch (choice) {
-
                 case 1 -> handleCsvExport(userId);
 
                 case 2 -> handleJsonExport(userId);
@@ -72,23 +61,14 @@ public class DataExchangeConsoleController {
         }
 
         try {
-            int operationCount =
-                    exportService.exportOperationsToCsv(
-                            userId,
-                            outputPath
-                    );
+            int operationCount = exportService.exportOperationsToCsv(userId, outputPath);
 
-            menu.showInformation(
-                    "Экспорт CSV успешно завершён.\n"
-                            + "Количество операций: " + operationCount + "\n"
-                            + "Файл: " + outputPath
-            );
+            menu.showInformation("Экспорт CSV успешно завершён.\n"
+                    + "Количество операций: " + operationCount + "\n"
+                    + "Файл: " + outputPath);
 
         } catch (IOException | RuntimeException e) {
-            menu.showError(
-                    "Не удалось экспортировать операции в CSV.\n"
-                            + "Причина: " + e.getMessage()
-            );
+            menu.showError("Не удалось экспортировать операции в CSV.\n" + "Причина: " + e.getMessage());
         }
     }
 
@@ -103,25 +83,16 @@ public class DataExchangeConsoleController {
         }
 
         try {
-            DataExportService.ExportSummary summary =
-                    exportService.exportUserDataToJson(
-                            userId,
-                            outputPath
-                    );
+            DataExportService.ExportSummary summary = exportService.exportUserDataToJson(userId, outputPath);
 
-            menu.showInformation(
-                    "Экспорт JSON успешно завершён.\n"
-                            + "Категорий: " + summary.categoryCount() + "\n"
-                            + "Операций: " + summary.operationCount() + "\n"
-                            + "Бюджетов: " + summary.budgetCount() + "\n"
-                            + "Файл: " + outputPath
-            );
+            menu.showInformation("Экспорт JSON успешно завершён.\n"
+                    + "Категорий: " + summary.categoryCount() + "\n"
+                    + "Операций: " + summary.operationCount() + "\n"
+                    + "Бюджетов: " + summary.budgetCount() + "\n"
+                    + "Файл: " + outputPath);
 
         } catch (IOException | RuntimeException e) {
-            menu.showError(
-                    "Не удалось экспортировать данные в JSON.\n"
-                            + "Причина: " + e.getMessage()
-            );
+            menu.showError("Не удалось экспортировать данные в JSON.\n" + "Причина: " + e.getMessage());
         }
     }
 
@@ -138,99 +109,69 @@ public class DataExchangeConsoleController {
         try {
             // Первый этап: проверка и подготовка.
             // Репозитории на этом этапе не изменяются.
-            DataImportService.PreparedImport preparedImport =
-                    importService.prepareImport(
-                            userId,
-                            sourcePath
-                    );
+            DataImportService.PreparedImport preparedImport = importService.prepareImport(userId, sourcePath);
 
             showImportPreview(preparedImport.preview());
 
-            boolean confirmed = menu.readConfirmation(
-                    "Продолжить импорт этих данных? (да/нет): "
-            );
+            boolean confirmed = menu.readConfirmation("Продолжить импорт этих данных? (да/нет): ");
 
             if (!confirmed) {
-                menu.showInformation(
-                        "Импорт отменён. Данные приложения не изменены."
-                );
+                menu.showInformation("Импорт отменён. Данные приложения не изменены.");
                 return;
             }
 
             // Второй этап: фактическое выполнение импорта.
-            DataImportService.ImportResult result =
-                    importService.importPrepared(preparedImport);
+            DataImportService.ImportResult result = importService.importPrepared(preparedImport);
 
-            menu.showInformation(
-                    "Импорт успешно завершён.\n"
-                            + "Создано категорий: "
-                            + result.categoriesCreated() + "\n"
-                            + "Импортировано операций: "
-                            + result.operationsImported() + "\n"
-                            + "Пропущено существующих операций: "
-                            + result.operationsSkipped() + "\n"
-                            + "Создано бюджетов: "
-                            + result.budgetsImported() + "\n"
-                            + "Пропущено существующих бюджетов: "
-                            + result.budgetsSkipped()
-            );
+            menu.showInformation("Импорт успешно завершён.\n"
+                    + "Создано категорий: "
+                    + result.categoriesCreated() + "\n"
+                    + "Импортировано операций: "
+                    + result.operationsImported() + "\n"
+                    + "Пропущено существующих операций: "
+                    + result.operationsSkipped() + "\n"
+                    + "Создано бюджетов: "
+                    + result.budgetsImported() + "\n"
+                    + "Пропущено существующих бюджетов: "
+                    + result.budgetsSkipped());
 
         } catch (IOException | RuntimeException e) {
-            menu.showError(
-                    "Импорт не выполнен.\n"
-                            + "Данные приложения не должны быть изменены.\n"
-                            + "Причина: " + e.getMessage()
-            );
+            menu.showError("Импорт не выполнен.\n"
+                    + "Данные приложения не должны быть изменены.\n"
+                    + "Причина: " + e.getMessage());
         }
     }
 
     // ==================== ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР ====================
 
-    private void showImportPreview(
-            DataImportService.ImportPreview preview
-    ) {
+    private void showImportPreview(DataImportService.ImportPreview preview) {
         printHeader("ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР ИМПОРТА");
 
-        System.out.println(
-                "Дата создания резервной копии: "
-                        + preview.exportedAt()
-        );
+        System.out.println("Дата создания резервной копии: " + preview.exportedAt());
 
         System.out.println("----------------------------------------");
 
         System.out.println("КАТЕГОРИИ");
 
-        System.out.println(
-                "Будет создано: " + preview.categoriesToCreate()
-        );
+        System.out.println("Будет создано: " + preview.categoriesToCreate());
 
-        System.out.println(
-                "Будет сопоставлено: " + preview.categoriesToReuse()
-        );
+        System.out.println("Будет сопоставлено: " + preview.categoriesToReuse());
 
         System.out.println("----------------------------------------");
 
         System.out.println("ФИНАНСОВЫЕ ОПЕРАЦИИ");
 
-        System.out.println(
-                "Будет импортировано: " + preview.operationsToImport()
-        );
+        System.out.println("Будет импортировано: " + preview.operationsToImport());
 
-        System.out.println(
-                "Уже существуют: " + preview.operationsAlreadyPresent()
-        );
+        System.out.println("Уже существуют: " + preview.operationsAlreadyPresent());
 
         System.out.println("----------------------------------------");
 
         System.out.println("БЮДЖЕТЫ");
 
-        System.out.println(
-                "Будет импортировано: " + preview.budgetsToImport()
-        );
+        System.out.println("Будет импортировано: " + preview.budgetsToImport());
 
-        System.out.println(
-                "Уже существуют: " + preview.budgetsAlreadyPresent()
-        );
+        System.out.println("Уже существуют: " + preview.budgetsAlreadyPresent());
 
         System.out.println("----------------------------------------");
         System.out.println();
@@ -243,15 +184,9 @@ public class DataExchangeConsoleController {
         while (true) {
 
             System.out.println();
-            System.out.println(
-                    "Введите путь для сохранения файла."
-            );
+            System.out.println("Введите путь для сохранения файла.");
 
-            System.out.println(
-                    "Расширение " + extension
-                            + " будет добавлено автоматически, "
-                            + "если оно не указано."
-            );
+            System.out.println("Расширение " + extension + " будет добавлено автоматически, " + "если оно не указано.");
 
             System.out.print("Путь (0 - отмена): ");
 
@@ -266,51 +201,35 @@ public class DataExchangeConsoleController {
             }
 
             if (input.isBlank()) {
-                System.out.println(
-                        "Ошибка: путь не может быть пустым."
-                );
+                System.out.println("Ошибка: путь не может быть пустым.");
                 continue;
             }
 
             try {
-                Path path = Path.of(input)
-                        .toAbsolutePath()
-                        .normalize();
+                Path path = Path.of(input).toAbsolutePath().normalize();
 
                 if (path.getFileName() == null) {
-                    System.out.println(
-                            "Ошибка: укажите имя файла."
-                    );
+                    System.out.println("Ошибка: укажите имя файла.");
                     continue;
                 }
 
                 String fileName = path.getFileName().toString();
 
-                if (!fileName.toLowerCase()
-                        .endsWith(extension)) {
-                    path = path.resolveSibling(
-                            fileName + extension
-                    );
+                if (!fileName.toLowerCase().endsWith(extension)) {
+                    path = path.resolveSibling(fileName + extension);
                 }
 
-                if (Files.exists(path)
-                        && Files.isDirectory(path)) {
-                    System.out.println(
-                            "Ошибка: указанный путь является каталогом."
-                    );
+                if (Files.exists(path) && Files.isDirectory(path)) {
+                    System.out.println("Ошибка: указанный путь является каталогом.");
                     continue;
                 }
 
                 if (Files.exists(path)) {
 
-                    boolean overwrite = menu.readConfirmation(
-                            "Файл уже существует. Перезаписать его? (да/нет): "
-                    );
+                    boolean overwrite = menu.readConfirmation("Файл уже существует. Перезаписать его? (да/нет): ");
 
                     if (!overwrite) {
-                        System.out.println(
-                                "Экспорт отменён. Укажите другой путь."
-                        );
+                        System.out.println("Экспорт отменён. Укажите другой путь.");
                         continue;
                     }
                 }
@@ -318,9 +237,7 @@ public class DataExchangeConsoleController {
                 return path;
 
             } catch (InvalidPathException e) {
-                System.out.println(
-                        "Ошибка: указан некорректный путь к файлу."
-                );
+                System.out.println("Ошибка: указан некорректный путь к файлу.");
             }
         }
     }
@@ -332,13 +249,9 @@ public class DataExchangeConsoleController {
         while (true) {
 
             System.out.println();
-            System.out.println(
-                    "Введите путь к резервной копии JSON."
-            );
+            System.out.println("Введите путь к резервной копии JSON.");
 
-            System.out.println(
-                    "Например: exports/backup.json"
-            );
+            System.out.println("Например: exports/backup.json");
 
             System.out.print("Путь (0 - отмена): ");
 
@@ -353,53 +266,38 @@ public class DataExchangeConsoleController {
             }
 
             if (input.isBlank()) {
-                System.out.println(
-                        "Ошибка: путь не может быть пустым."
-                );
+                System.out.println("Ошибка: путь не может быть пустым.");
                 continue;
             }
 
             try {
-                Path path = Path.of(input)
-                        .toAbsolutePath()
-                        .normalize();
+                Path path = Path.of(input).toAbsolutePath().normalize();
 
                 if (path.getFileName() == null) {
-                    System.out.println(
-                            "Ошибка: укажите имя файла."
-                    );
+                    System.out.println("Ошибка: укажите имя файла.");
                     continue;
                 }
 
                 String fileName = path.getFileName().toString();
 
-                if (!fileName.toLowerCase()
-                        .endsWith(extension)) {
-                    path = path.resolveSibling(
-                            fileName + extension
-                    );
+                if (!fileName.toLowerCase().endsWith(extension)) {
+                    path = path.resolveSibling(fileName + extension);
                 }
 
                 if (!Files.exists(path)) {
-                    System.out.println(
-                            "Ошибка: файл не найден."
-                    );
+                    System.out.println("Ошибка: файл не найден.");
                     continue;
                 }
 
                 if (!Files.isRegularFile(path)) {
-                    System.out.println(
-                            "Ошибка: указанный путь не является файлом."
-                    );
+                    System.out.println("Ошибка: указанный путь не является файлом.");
                     continue;
                 }
 
                 return path;
 
             } catch (InvalidPathException e) {
-                System.out.println(
-                        "Ошибка: указан некорректный путь к файлу."
-                );
+                System.out.println("Ошибка: указан некорректный путь к файлу.");
             }
         }
     }

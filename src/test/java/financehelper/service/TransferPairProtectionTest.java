@@ -1,5 +1,6 @@
-
 package financehelper.service;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import financehelper.exception.FinanceException;
 import financehelper.model.FinancialOperation;
@@ -9,13 +10,10 @@ import financehelper.repository.memory.InMemoryBudgetRepository;
 import financehelper.repository.memory.InMemoryCategoryRepository;
 import financehelper.repository.memory.InMemoryFinancialOperationRepository;
 import financehelper.repository.memory.InMemoryWalletRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class TransferPairProtectionTest {
 
@@ -33,25 +31,13 @@ class TransferPairProtectionTest {
         operationRepository = new InMemoryFinancialOperationRepository();
         categoryRepository = new InMemoryCategoryRepository();
 
-        new CategoryService(
-                categoryRepository,
-                operationRepository,
-                new InMemoryBudgetRepository()
-        );
+        new CategoryService(categoryRepository, operationRepository, new InMemoryBudgetRepository());
 
-        walletRepository.save(
-                new Wallet(1, 100, LocalDateTime.now())
-        );
+        walletRepository.save(new Wallet(1, 100, LocalDateTime.now()));
 
-        walletRepository.save(
-                new Wallet(2, 200, LocalDateTime.now())
-        );
+        walletRepository.save(new Wallet(2, 200, LocalDateTime.now()));
 
-        financeService = new FinanceService(
-                walletRepository,
-                operationRepository,
-                categoryRepository
-        );
+        financeService = new FinanceService(walletRepository, operationRepository, categoryRepository);
 
         saveTransferPair();
     }
@@ -60,26 +46,12 @@ class TransferPairProtectionTest {
 
     @Test
     void financeServiceShouldRejectEditingTransferOperation() {
-        assertThrows(
-                FinanceException.class,
-                () -> financeService.updateOperation(
-                        1,
-                        1001,
-                        new BigDecimal("90.00"),
-                        8
-                )
-        );
+        assertThrows(FinanceException.class, () -> financeService.updateOperation(1, 1001, new BigDecimal("90.00"), 8));
     }
 
     @Test
     void financeServiceShouldRejectDeletingTransferOperation() {
-        assertThrows(
-                FinanceException.class,
-                () -> financeService.deleteOperation(
-                        1,
-                        1001
-                )
-        );
+        assertThrows(FinanceException.class, () -> financeService.deleteOperation(1, 1001));
     }
 
     // ==================== ЗАЩИТА РЕПОЗИТОРИЯ ====================
@@ -87,45 +59,22 @@ class TransferPairProtectionTest {
     @Test
     void repositoryShouldRejectDirectUpdateOfTransferOperation() {
         FinancialOperation modifiedOperation =
-                new FinancialOperation(
-                        1001,
-                        1,
-                        LocalDateTime.now(),
-                        new BigDecimal("90.00"),
-                        OperationType.EXPENSE,
-                        8
-                );
+                new FinancialOperation(1001, 1, LocalDateTime.now(), new BigDecimal("90.00"), OperationType.EXPENSE, 8);
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> operationRepository.update(modifiedOperation)
-        );
+        assertThrows(IllegalStateException.class, () -> operationRepository.update(modifiedOperation));
     }
 
     @Test
     void repositoryShouldRejectDirectDeletionOfTransferOperation() {
-        assertThrows(
-                IllegalStateException.class,
-                () -> operationRepository.deleteById(1001)
-        );
+        assertThrows(IllegalStateException.class, () -> operationRepository.deleteById(1001));
     }
 
     @Test
     void repositoryShouldRejectSavingTransferOperationIndividually() {
         FinancialOperation operation = new FinancialOperation(
-                2001,
-                1,
-                LocalDateTime.now(),
-                new BigDecimal("50.00"),
-                OperationType.EXPENSE,
-                8,
-                700
-        );
+                2001, 1, LocalDateTime.now(), new BigDecimal("50.00"), OperationType.EXPENSE, 8, 700);
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> operationRepository.save(operation)
-        );
+        assertThrows(IllegalArgumentException.class, () -> operationRepository.save(operation));
     }
 
     @Test
@@ -133,63 +82,26 @@ class TransferPairProtectionTest {
         LocalDateTime secondTransferTime = LocalDateTime.now();
 
         FinancialOperation secondExpense = new FinancialOperation(
-                3001,
-                1,
-                secondTransferTime,
-                new BigDecimal("25.00"),
-                OperationType.EXPENSE,
-                8,
-                TRANSFER_ID
-        );
+                3001, 1, secondTransferTime, new BigDecimal("25.00"), OperationType.EXPENSE, 8, TRANSFER_ID);
 
         FinancialOperation secondIncome = new FinancialOperation(
-                3002,
-                2,
-                secondTransferTime,
-                new BigDecimal("25.00"),
-                OperationType.INCOME,
-                7,
-                TRANSFER_ID
-        );
+                3002, 2, secondTransferTime, new BigDecimal("25.00"), OperationType.INCOME, 7, TRANSFER_ID);
 
         assertThrows(
-                IllegalStateException.class,
-                () -> operationRepository.saveTransferPair(
-                        secondExpense,
-                        secondIncome
-                )
-        );
+                IllegalStateException.class, () -> operationRepository.saveTransferPair(secondExpense, secondIncome));
     }
 
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
 
     private void saveTransferPair() {
-        LocalDateTime transferTime =
-                LocalDateTime.of(2026, 11, 30, 12, 0);
+        LocalDateTime transferTime = LocalDateTime.of(2026, 11, 30, 12, 0);
 
         FinancialOperation expense = new FinancialOperation(
-                1001,
-                1,
-                transferTime,
-                new BigDecimal("100.00"),
-                OperationType.EXPENSE,
-                8,
-                TRANSFER_ID
-        );
+                1001, 1, transferTime, new BigDecimal("100.00"), OperationType.EXPENSE, 8, TRANSFER_ID);
 
         FinancialOperation income = new FinancialOperation(
-                1002,
-                2,
-                transferTime,
-                new BigDecimal("100.00"),
-                OperationType.INCOME,
-                7,
-                TRANSFER_ID
-        );
+                1002, 2, transferTime, new BigDecimal("100.00"), OperationType.INCOME, 7, TRANSFER_ID);
 
-        operationRepository.saveTransferPair(
-                expense,
-                income
-        );
+        operationRepository.saveTransferPair(expense, income);
     }
 }

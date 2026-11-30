@@ -2,7 +2,6 @@ package financehelper.ui;
 
 import financehelper.service.NotificationService;
 import financehelper.service.NotificationService.Notification;
-
 import java.util.List;
 
 public class NotificationConsoleController {
@@ -10,14 +9,9 @@ public class NotificationConsoleController {
     private final ConsoleMenu menu;
     private final NotificationService notificationService;
 
-    public NotificationConsoleController(
-            ConsoleMenu menu,
-            NotificationService notificationService
-    ) {
+    public NotificationConsoleController(ConsoleMenu menu, NotificationService notificationService) {
         if (menu == null || notificationService == null) {
-            throw new IllegalArgumentException(
-                    "Параметры контроллера уведомлений не должны быть пустыми."
-            );
+            throw new IllegalArgumentException("Параметры контроллера уведомлений не должны быть пустыми.");
         }
 
         this.menu = menu;
@@ -67,10 +61,7 @@ public class NotificationConsoleController {
             return notificationService.getCurrentNotifications(userId);
 
         } catch (RuntimeException e) {
-            menu.showError(
-                    "Не удалось проверить уведомления.\n"
-                            + "Причина: " + e.getMessage()
-            );
+            menu.showError("Не удалось проверить уведомления.\n" + "Причина: " + e.getMessage());
 
             return null;
         }
@@ -78,9 +69,7 @@ public class NotificationConsoleController {
 
     // ==================== ОТОБРАЖЕНИЕ ====================
 
-    private void displayNotifications(
-            List<Notification> notifications
-    ) {
+    private void displayNotifications(List<Notification> notifications) {
         StringBuilder message = new StringBuilder();
 
         message.append("АКТИВНЫЕ УВЕДОМЛЕНИЯ\n");

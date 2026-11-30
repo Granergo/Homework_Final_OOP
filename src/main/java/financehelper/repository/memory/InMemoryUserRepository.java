@@ -1,10 +1,7 @@
-
 package financehelper.repository.memory;
 
 import financehelper.model.User;
 import financehelper.repository.UserRepository;
-
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,9 +33,7 @@ public class InMemoryUserRepository implements UserRepository {
             String existingLogin = normalizeLogin(existingUser.getLogin());
 
             if (!existingLogin.equals(normalizedLogin)) {
-                throw new IllegalStateException(
-                        "Указанный идентификатор уже принадлежит другому пользователю."
-                );
+                throw new IllegalStateException("Указанный идентификатор уже принадлежит другому пользователю.");
             }
         }
 
@@ -46,9 +41,7 @@ public class InMemoryUserRepository implements UserRepository {
         Long registeredUserId = userIdsByLogin.get(normalizedLogin);
 
         if (registeredUserId != null && !registeredUserId.equals(userId)) {
-            throw new IllegalArgumentException(
-                    "Пользователь с таким логином уже зарегистрирован."
-            );
+            throw new IllegalArgumentException("Пользователь с таким логином уже зарегистрирован.");
         }
 
         // Сохраняем пользователя в обоих хранилищах.
@@ -72,9 +65,7 @@ public class InMemoryUserRepository implements UserRepository {
     @Override
     public Optional<User> findById(long id) {
         if (id <= 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор пользователя должен быть положительным."
-            );
+            throw new IllegalArgumentException("Идентификатор пользователя должен быть положительным.");
         }
 
         return Optional.ofNullable(usersById.get(id));

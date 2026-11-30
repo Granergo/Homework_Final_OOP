@@ -1,9 +1,7 @@
-
 package financehelper.repository.memory;
 
 import financehelper.model.Wallet;
 import financehelper.repository.WalletRepository;
-
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,9 +19,7 @@ public class InMemoryWalletRepository implements WalletRepository {
     @Override
     public void save(Wallet wallet) {
         if (wallet == null) {
-            throw new IllegalArgumentException(
-                    "Кошелёк не может быть пустым."
-            );
+            throw new IllegalArgumentException("Кошелёк не может быть пустым.");
         }
 
         long walletId = wallet.getId();
@@ -32,21 +28,15 @@ public class InMemoryWalletRepository implements WalletRepository {
         Wallet existingWallet = walletsById.get(walletId);
 
         // Один ID кошелька нельзя присвоить другому владельцу.
-        if (existingWallet != null &&
-                existingWallet.getOwnerUserId() != ownerUserId) {
-            throw new IllegalStateException(
-                    "Идентификатор кошелька уже принадлежит другому владельцу."
-            );
+        if (existingWallet != null && existingWallet.getOwnerUserId() != ownerUserId) {
+            throw new IllegalStateException("Идентификатор кошелька уже принадлежит другому владельцу.");
         }
 
         // У одного пользователя не может быть несколько кошельков.
         Long registeredWalletId = walletIdsByOwner.get(ownerUserId);
 
-        if (registeredWalletId != null &&
-                registeredWalletId != walletId) {
-            throw new IllegalStateException(
-                    "У этого пользователя уже есть кошелёк."
-            );
+        if (registeredWalletId != null && registeredWalletId != walletId) {
+            throw new IllegalStateException("У этого пользователя уже есть кошелёк.");
         }
 
         walletsById.put(walletId, wallet);
@@ -56,9 +46,7 @@ public class InMemoryWalletRepository implements WalletRepository {
     @Override
     public Optional<Wallet> findById(long id) {
         if (id <= 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор кошелька должен быть положительным."
-            );
+            throw new IllegalArgumentException("Идентификатор кошелька должен быть положительным.");
         }
 
         return Optional.ofNullable(walletsById.get(id));
@@ -91,9 +79,7 @@ public class InMemoryWalletRepository implements WalletRepository {
 
     private void validateOwnerId(long ownerUserId) {
         if (ownerUserId <= 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор владельца должен быть положительным."
-            );
+            throw new IllegalArgumentException("Идентификатор владельца должен быть положительным.");
         }
     }
 }

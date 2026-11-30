@@ -11,7 +11,6 @@ import financehelper.repository.BudgetRepository;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
 import financehelper.repository.WalletRepository;
-
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -33,15 +32,13 @@ public class BudgetService {
             BudgetRepository budgetRepository,
             CategoryRepository categoryRepository,
             FinancialOperationRepository operationRepository,
-            WalletRepository walletRepository
-    ) {
+            WalletRepository walletRepository) {
         if (budgetRepository == null
                 || categoryRepository == null
                 || operationRepository == null
                 || walletRepository == null) {
             throw new IllegalArgumentException(
-                    "Репозитории бюджетов, категорий, операций и кошельков не должны быть пустыми."
-            );
+                    "Репозитории бюджетов, категорий, операций и кошельков не должны быть пустыми.");
         }
 
         this.budgetRepository = budgetRepository;
@@ -50,16 +47,13 @@ public class BudgetService {
         this.walletRepository = walletRepository;
 
         // Продолжаем нумерацию с учётом уже существующих бюджетов.
-        long maxBudgetId = budgetRepository.findAll()
-                .stream()
+        long maxBudgetId = budgetRepository.findAll().stream()
                 .mapToLong(Budget::getId)
                 .max()
                 .orElse(0);
 
         if (maxBudgetId == Long.MAX_VALUE) {
-            throw new IllegalStateException(
-                    "Достигнут предел идентификаторов бюджетов."
-            );
+            throw new IllegalStateException("Достигнут предел идентификаторов бюджетов.");
         }
 
         nextBudgetId = maxBudgetId + 1;
@@ -67,12 +61,7 @@ public class BudgetService {
 
     // ==================== СОЗДАНИЕ БЮДЖЕТА ====================
 
-    public synchronized Budget createBudget(
-            long ownerUserId,
-            long categoryId,
-            BigDecimal amount,
-            YearMonth period
-    ) {
+    public synchronized Budget createBudget(long ownerUserId, long categoryId, BigDecimal amount, YearMonth period) {
         validateUserId(ownerUserId);
         validateAmount(amount);
         validatePeriod(period);
@@ -85,32 +74,18 @@ public class BudgetService {
         // На одну категорию пользователя допускается только один
         // бюджет за конкретный месяц.
         boolean alreadyExists = budgetRepository
-                .findByOwnerUserIdAndCategoryIdAndPeriod(
-                        ownerUserId,
-                        categoryId,
-                        period
-                )
+                .findByOwnerUserIdAndCategoryIdAndPeriod(ownerUserId, categoryId, period)
                 .isPresent();
 
         if (alreadyExists) {
-            throw new FinanceException(
-                    "Для этой категории уже установлен бюджет на выбранный месяц."
-            );
+            throw new FinanceException("Для этой категории уже установлен бюджет на выбранный месяц.");
         }
 
         if (nextBudgetId <= 0 || nextBudgetId == Long.MAX_VALUE) {
-            throw new IllegalStateException(
-                    "Достигнут предел идентификаторов бюджетов."
-            );
+            throw new IllegalStateException("Достигнут предел идентификаторов бюджетов.");
         }
 
-        Budget budget = new Budget(
-                nextBudgetId,
-                ownerUserId,
-                categoryId,
-                amount,
-                period
-        );
+        Budget budget = new Budget(nextBudgetId, ownerUserId, categoryId, amount, period);
 
         budgetRepository.save(budget);
 
@@ -121,11 +96,7 @@ public class BudgetService {
 
     // ==================== ИЗМЕНЕНИЕ БЮДЖЕТА ====================
 
-    public synchronized Budget updateBudget(
-            long ownerUserId,
-            long budgetId,
-            BigDecimal newAmount
-    ) {
+    public synchronized Budget updateBudget(long ownerUserId, long budgetId, BigDecimal newAmount) {
         validateUserId(ownerUserId);
         validateAmount(newAmount);
 
@@ -139,8 +110,7 @@ public class BudgetService {
                 existingBudget.getOwnerUserId(),
                 existingBudget.getCategoryId(),
                 newAmount,
-                existingBudget.getPeriod()
-        );
+                existingBudget.getPeriod());
 
         budgetRepository.update(updatedBudget);
 
@@ -149,10 +119,7 @@ public class BudgetService {
 
     // ==================== УДАЛЕНИЕ БЮДЖЕТА ====================
 
-    public synchronized void deleteBudget(
-            long ownerUserId,
-            long budgetId
-    ) {
+    public synchronized void deleteBudget(long ownerUserId, long budgetId) {
         validateUserId(ownerUserId);
 
         Budget budget = findBudget(budgetId);
@@ -162,41 +129,29 @@ public class BudgetService {
         boolean deleted = budgetRepository.deleteById(budgetId);
 
         if (!deleted) {
-            throw new FinanceException(
-                    "Не удалось удалить бюджет."
-            );
+            throw new FinanceException("Не удалось удалить бюджет.");
         }
     }
 
     // ==================== ПОЛУЧЕНИЕ БЮДЖЕТОВ ====================
 
-    public List<BudgetSummary> getBudgetSummaries(
-            long ownerUserId,
-            YearMonth period
-    ) {
+    public List<BudgetSummary> getBudgetSummaries(long ownerUserId, YearMonth period) {
         validateUserId(ownerUserId);
         validatePeriod(period);
 
-        List<Budget> budgets =
-                budgetRepository.findByOwnerUserIdAndPeriod(
-                        ownerUserId,
-                        period
-                );
+        List<Budget> budgets = budgetRepository.findByOwnerUserIdAndPeriod(ownerUserId, period);
 
         if (budgets.isEmpty()) {
             return List.of();
         }
 
         // Ищем кошелёк владельца бюджета.
-        Wallet wallet = walletRepository
-                .findByOwnerUserId(ownerUserId)
-                .orElse(null);
+        Wallet wallet = walletRepository.findByOwnerUserId(ownerUserId).orElse(null);
 
         // Если у пользователя пока нет кошелька,
         // считаем, что расходы равны нулю.
-        List<FinancialOperation> operations = wallet == null
-                ? List.of()
-                : operationRepository.findByWalletId(wallet.getId());
+        List<FinancialOperation> operations =
+                wallet == null ? List.of() : operationRepository.findByWalletId(wallet.getId());
 
         // Суммируем расходы по каждой категории за выбранный месяц.
         Map<Long, BigDecimal> expensesByCategory = new HashMap<>();
@@ -211,11 +166,7 @@ public class BudgetService {
                 continue;
             }
 
-            expensesByCategory.merge(
-                    operation.getCategoryId(),
-                    operation.getAmount(),
-                    BigDecimal::add
-            );
+            expensesByCategory.merge(operation.getCategoryId(), operation.getAmount(), BigDecimal::add);
         }
 
         List<BudgetSummary> summaries = new ArrayList<>();
@@ -224,27 +175,13 @@ public class BudgetService {
 
             Category category = findCategory(budget.getCategoryId());
 
-            BigDecimal spent = expensesByCategory.getOrDefault(
-                    budget.getCategoryId(),
-                    BigDecimal.ZERO
-            );
+            BigDecimal spent = expensesByCategory.getOrDefault(budget.getCategoryId(), BigDecimal.ZERO);
 
-            summaries.add(
-                    new BudgetSummary(
-                            budget,
-                            category.getName(),
-                            spent
-                    )
-            );
+            summaries.add(new BudgetSummary(budget, category.getName(), spent));
         }
 
         // Сортируем бюджеты по названию категорий.
-        summaries.sort(
-                Comparator.comparing(
-                        BudgetSummary::categoryName,
-                        String.CASE_INSENSITIVE_ORDER
-                )
-        );
+        summaries.sort(Comparator.comparing(BudgetSummary::categoryName, String.CASE_INSENSITIVE_ORDER));
 
         return List.copyOf(summaries);
     }
@@ -253,88 +190,57 @@ public class BudgetService {
 
     private Budget findBudget(long budgetId) {
         if (budgetId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор бюджета."
-            );
+            throw new FinanceException("Некорректный идентификатор бюджета.");
         }
 
-        return budgetRepository.findById(budgetId)
-                .orElseThrow(() -> new FinanceException(
-                        "Бюджет не найден."
-                ));
+        return budgetRepository.findById(budgetId).orElseThrow(() -> new FinanceException("Бюджет не найден."));
     }
 
     private Category findCategory(long categoryId) {
         if (categoryId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор категории."
-            );
+            throw new FinanceException("Некорректный идентификатор категории.");
         }
 
-        return categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new FinanceException(
-                        "Категория не найдена."
-                ));
+        return categoryRepository.findById(categoryId).orElseThrow(() -> new FinanceException("Категория не найдена."));
     }
 
-    private void validateOwnership(
-            Budget budget,
-            long ownerUserId
-    ) {
+    private void validateOwnership(Budget budget, long ownerUserId) {
         if (budget.getOwnerUserId() != ownerUserId) {
-            throw new FinanceException(
-                    "У вас нет прав на управление этим бюджетом."
-            );
+            throw new FinanceException("У вас нет прав на управление этим бюджетом.");
         }
     }
 
-    private void validateCategoryAccess(
-            Category category,
-            long ownerUserId
-    ) {
+    private void validateCategoryAccess(Category category, long ownerUserId) {
         if (!category.isAvailableTo(ownerUserId)) {
-            throw new FinanceException(
-                    "У вас нет доступа к выбранной категории."
-            );
+            throw new FinanceException("У вас нет доступа к выбранной категории.");
         }
     }
 
     private void validateExpenseCategory(Category category) {
         if (category.getType() != OperationType.EXPENSE) {
-            throw new FinanceException(
-                    "Бюджет можно установить только для категории расходов."
-            );
+            throw new FinanceException("Бюджет можно установить только для категории расходов.");
         }
     }
 
     private void validateUserId(long userId) {
         if (userId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор пользователя."
-            );
+            throw new FinanceException("Некорректный идентификатор пользователя.");
         }
     }
 
     private void validateAmount(BigDecimal amount) {
-        if (amount == null
-                || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new FinanceException(
-                    "Сумма бюджета должна быть больше нуля."
-            );
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new FinanceException("Сумма бюджета должна быть больше нуля.");
         }
 
         if (amount.stripTrailingZeros().scale() > 2) {
-            throw new FinanceException(
-                    "Сумма бюджета не может содержать более двух знаков после запятой."
-            );
+            throw new FinanceException("Сумма бюджета не может содержать более двух знаков после запятой.");
         }
     }
 
     private void validatePeriod(YearMonth period) {
         if (period == null) {
-            throw new FinanceException(
-                    "Необходимо указать месяц бюджета."
-            );
+            throw new FinanceException("Необходимо указать месяц бюджета.");
         }
     }
 }

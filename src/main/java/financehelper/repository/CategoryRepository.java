@@ -1,9 +1,7 @@
-
 package financehelper.repository;
 
 import financehelper.model.Category;
 import financehelper.model.OperationType;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -28,10 +26,7 @@ public interface CategoryRepository {
     List<Category> findAvailableForUser(long userId);
 
     // Получение доступных пользователю категорий определённого типа.
-    List<Category> findAvailableForUserAndType(
-            long userId,
-            OperationType type
-    );
+    List<Category> findAvailableForUserAndType(long userId, OperationType type);
 
     // Удаление категории по идентификатору.
     boolean deleteById(long id);

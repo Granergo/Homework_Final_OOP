@@ -6,7 +6,6 @@ import financehelper.model.OperationType;
 import financehelper.repository.BudgetRepository;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
-
 import java.util.List;
 
 public class CategoryService {
@@ -20,14 +19,9 @@ public class CategoryService {
     public CategoryService(
             CategoryRepository categoryRepository,
             FinancialOperationRepository operationRepository,
-            BudgetRepository budgetRepository
-    ) {
-        if (categoryRepository == null
-                || operationRepository == null
-                || budgetRepository == null) {
-            throw new IllegalArgumentException(
-                    "Репозитории категорий, операций и бюджетов не должны быть пустыми."
-            );
+            BudgetRepository budgetRepository) {
+        if (categoryRepository == null || operationRepository == null || budgetRepository == null) {
+            throw new IllegalArgumentException("Репозитории категорий, операций и бюджетов не должны быть пустыми.");
         }
 
         this.categoryRepository = categoryRepository;
@@ -36,16 +30,13 @@ public class CategoryService {
 
         initializeSystemCategories();
 
-        long maxId = categoryRepository.findAll()
-                .stream()
+        long maxId = categoryRepository.findAll().stream()
                 .mapToLong(Category::getId)
                 .max()
                 .orElse(0);
 
         if (maxId == Long.MAX_VALUE) {
-            throw new IllegalStateException(
-                    "Достигнут предел идентификаторов категорий."
-            );
+            throw new IllegalStateException("Достигнут предел идентификаторов категорий.");
         }
 
         nextCategoryId = maxId + 1;
@@ -61,22 +52,14 @@ public class CategoryService {
     }
 
     // Получение доступных категорий определённого типа.
-    public List<Category> getCategoriesForUser(
-            long userId,
-            OperationType type
-    ) {
+    public List<Category> getCategoriesForUser(long userId, OperationType type) {
         validateUserId(userId);
 
         if (type == null) {
-            throw new FinanceException(
-                    "Тип категории не указан."
-            );
+            throw new FinanceException("Тип категории не указан.");
         }
 
-        return categoryRepository.findAvailableForUserAndType(
-                userId,
-                type
-        );
+        return categoryRepository.findAvailableForUserAndType(userId, type);
     }
 
     // Получение только собственных категорий пользователя.
@@ -84,40 +67,26 @@ public class CategoryService {
     public List<Category> getOwnedCategories(long userId) {
         validateUserId(userId);
 
-        return categoryRepository.findByOwnerUserId(userId)
-                .stream()
+        return categoryRepository.findByOwnerUserId(userId).stream()
                 .filter(category -> !category.isSystemCategory())
                 .toList();
     }
 
     // ==================== СОЗДАНИЕ КАТЕГОРИИ ====================
 
-    public synchronized Category createCategory(
-            long ownerUserId,
-            String name,
-            OperationType type
-    ) {
+    public synchronized Category createCategory(long ownerUserId, String name, OperationType type) {
         validateUserId(ownerUserId);
         validateName(name);
 
         if (type == null) {
-            throw new FinanceException(
-                    "Необходимо указать тип категории."
-            );
+            throw new FinanceException("Необходимо указать тип категории.");
         }
 
         if (nextCategoryId <= 0 || nextCategoryId == Long.MAX_VALUE) {
-            throw new IllegalStateException(
-                    "Достигнут предел идентификаторов категорий."
-            );
+            throw new IllegalStateException("Достигнут предел идентификаторов категорий.");
         }
 
-        Category category = new Category(
-                nextCategoryId,
-                name,
-                type,
-                ownerUserId
-        );
+        Category category = new Category(nextCategoryId, name, type, ownerUserId);
 
         categoryRepository.save(category);
         nextCategoryId++;
@@ -127,11 +96,7 @@ public class CategoryService {
 
     // ==================== ПЕРЕИМЕНОВАНИЕ КАТЕГОРИИ ====================
 
-    public synchronized Category renameCategory(
-            long ownerUserId,
-            long categoryId,
-            String newName
-    ) {
+    public synchronized Category renameCategory(long ownerUserId, long categoryId, String newName) {
         validateUserId(ownerUserId);
         validateName(newName);
 
@@ -139,12 +104,8 @@ public class CategoryService {
 
         validateOwnership(category, ownerUserId);
 
-        Category updatedCategory = new Category(
-                category.getId(),
-                newName,
-                category.getType(),
-                category.getOwnerUserId()
-        );
+        Category updatedCategory =
+                new Category(category.getId(), newName, category.getType(), category.getOwnerUserId());
 
         categoryRepository.update(updatedCategory);
 
@@ -153,10 +114,7 @@ public class CategoryService {
 
     // ==================== УДАЛЕНИЕ КАТЕГОРИИ ====================
 
-    public synchronized void deleteCategory(
-            long ownerUserId,
-            long categoryId
-    ) {
+    public synchronized void deleteCategory(long ownerUserId, long categoryId) {
         validateUserId(ownerUserId);
 
         Category category = findCategory(categoryId);
@@ -166,24 +124,18 @@ public class CategoryService {
         // Нельзя удалить категорию, используемую в операциях.
         if (operationRepository.existsByCategoryId(categoryId)) {
             throw new FinanceException(
-                    "Невозможно удалить категорию: она используется " +
-                            "в одной или нескольких финансовых операциях."
-            );
+                    "Невозможно удалить категорию: она используется " + "в одной или нескольких финансовых операциях.");
         }
 
         // Нельзя удалить категорию, для которой создан бюджет.
         if (budgetRepository.existsByCategoryId(categoryId)) {
-            throw new FinanceException(
-                    "Невозможно удалить категорию: для неё существует бюджет."
-            );
+            throw new FinanceException("Невозможно удалить категорию: для неё существует бюджет.");
         }
 
         boolean deleted = categoryRepository.deleteById(categoryId);
 
         if (!deleted) {
-            throw new FinanceException(
-                    "Не удалось удалить категорию."
-            );
+            throw new FinanceException("Не удалось удалить категорию.");
         }
     }
 
@@ -191,53 +143,35 @@ public class CategoryService {
 
     private Category findCategory(long categoryId) {
         if (categoryId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор категории."
-            );
+            throw new FinanceException("Некорректный идентификатор категории.");
         }
 
-        return categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new FinanceException(
-                        "Категория не найдена."
-                ));
+        return categoryRepository.findById(categoryId).orElseThrow(() -> new FinanceException("Категория не найдена."));
     }
 
-    private void validateOwnership(
-            Category category,
-            long ownerUserId
-    ) {
+    private void validateOwnership(Category category, long ownerUserId) {
         if (category.isSystemCategory()) {
-            throw new FinanceException(
-                    "Системные категории нельзя изменять или удалять."
-            );
+            throw new FinanceException("Системные категории нельзя изменять или удалять.");
         }
 
         if (category.getOwnerUserId() != ownerUserId) {
-            throw new FinanceException(
-                    "У вас нет прав на изменение этой категории."
-            );
+            throw new FinanceException("У вас нет прав на изменение этой категории.");
         }
     }
 
     private void validateUserId(long userId) {
         if (userId <= 0) {
-            throw new FinanceException(
-                    "Некорректный идентификатор пользователя."
-            );
+            throw new FinanceException("Некорректный идентификатор пользователя.");
         }
     }
 
     private void validateName(String name) {
         if (name == null || name.isBlank()) {
-            throw new FinanceException(
-                    "Название категории не может быть пустым."
-            );
+            throw new FinanceException("Название категории не может быть пустым.");
         }
 
         if (name.trim().length() > 50) {
-            throw new FinanceException(
-                    "Название категории не должно превышать 50 символов."
-            );
+            throw new FinanceException("Название категории не должно превышать 50 символов.");
         }
     }
 
@@ -248,36 +182,20 @@ public class CategoryService {
             return;
         }
 
-        categoryRepository.save(
-                new Category(1, "Продукты", OperationType.EXPENSE)
-        );
+        categoryRepository.save(new Category(1, "Продукты", OperationType.EXPENSE));
 
-        categoryRepository.save(
-                new Category(2, "Транспорт", OperationType.EXPENSE)
-        );
+        categoryRepository.save(new Category(2, "Транспорт", OperationType.EXPENSE));
 
-        categoryRepository.save(
-                new Category(3, "Развлечения", OperationType.EXPENSE)
-        );
+        categoryRepository.save(new Category(3, "Развлечения", OperationType.EXPENSE));
 
-        categoryRepository.save(
-                new Category(4, "Коммунальные услуги", OperationType.EXPENSE)
-        );
+        categoryRepository.save(new Category(4, "Коммунальные услуги", OperationType.EXPENSE));
 
-        categoryRepository.save(
-                new Category(5, "Зарплата", OperationType.INCOME)
-        );
+        categoryRepository.save(new Category(5, "Зарплата", OperationType.INCOME));
 
-        categoryRepository.save(
-                new Category(6, "Премия", OperationType.INCOME)
-        );
+        categoryRepository.save(new Category(6, "Премия", OperationType.INCOME));
 
-        categoryRepository.save(
-                new Category(7, "Прочие доходы", OperationType.INCOME)
-        );
+        categoryRepository.save(new Category(7, "Прочие доходы", OperationType.INCOME));
 
-        categoryRepository.save(
-                new Category(8, "Прочие расходы", OperationType.EXPENSE)
-        );
+        categoryRepository.save(new Category(8, "Прочие расходы", OperationType.EXPENSE));
     }
 }

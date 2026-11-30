@@ -1,4 +1,3 @@
-
 package financehelper.model;
 
 public class Category {
@@ -17,34 +16,21 @@ public class Category {
     }
 
     // Конструктор пользовательской или системной категории.
-    public Category(
-            long id,
-            String name,
-            OperationType type,
-            long ownerUserId
-    ) {
+    public Category(long id, String name, OperationType type, long ownerUserId) {
         if (id <= 0) {
-            throw new IllegalArgumentException(
-                    "Номер категории должен быть положительным."
-            );
+            throw new IllegalArgumentException("Номер категории должен быть положительным.");
         }
 
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Название категории не может быть пустым."
-            );
+            throw new IllegalArgumentException("Название категории не может быть пустым.");
         }
 
         if (type == null) {
-            throw new IllegalArgumentException(
-                    "Тип категории не указан."
-            );
+            throw new IllegalArgumentException("Тип категории не указан.");
         }
 
         if (ownerUserId < SYSTEM_OWNER_ID) {
-            throw new IllegalArgumentException(
-                    "Некорректный идентификатор владельца категории."
-            );
+            throw new IllegalArgumentException("Некорректный идентификатор владельца категории.");
         }
 
         this.id = id;

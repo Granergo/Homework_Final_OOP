@@ -1,4 +1,3 @@
-
 package financehelper.model;
 
 import java.math.BigDecimal;
@@ -28,22 +27,8 @@ public class FinancialOperation {
      * Сохранён для совместимости с существующим кодом.
      */
     public FinancialOperation(
-            long id,
-            long walletId,
-            LocalDateTime createdAt,
-            BigDecimal amount,
-            OperationType type,
-            long categoryId
-    ) {
-        this(
-                id,
-                walletId,
-                createdAt,
-                amount,
-                type,
-                categoryId,
-                0
-        );
+            long id, long walletId, LocalDateTime createdAt, BigDecimal amount, OperationType type, long categoryId) {
+        this(id, walletId, createdAt, amount, type, categoryId, 0);
     }
 
     /**
@@ -57,49 +42,33 @@ public class FinancialOperation {
             BigDecimal amount,
             OperationType type,
             long categoryId,
-            long transferId
-    ) {
+            long transferId) {
         if (id <= 0) {
-            throw new IllegalArgumentException(
-                    "Номер операции должен быть положительным."
-            );
+            throw new IllegalArgumentException("Номер операции должен быть положительным.");
         }
 
         if (walletId <= 0) {
-            throw new IllegalArgumentException(
-                    "Номер кошелька должен быть положительным."
-            );
+            throw new IllegalArgumentException("Номер кошелька должен быть положительным.");
         }
 
         if (createdAt == null) {
-            throw new IllegalArgumentException(
-                    "Дата операции не указана."
-            );
+            throw new IllegalArgumentException("Дата операции не указана.");
         }
 
-        if (amount == null
-                || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(
-                    "Сумма операции должна быть больше нуля."
-            );
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Сумма операции должна быть больше нуля.");
         }
 
         if (type == null) {
-            throw new IllegalArgumentException(
-                    "Тип операции не указан."
-            );
+            throw new IllegalArgumentException("Тип операции не указан.");
         }
 
         if (categoryId <= 0) {
-            throw new IllegalArgumentException(
-                    "Номер категории должен быть положительным."
-            );
+            throw new IllegalArgumentException("Номер категории должен быть положительным.");
         }
 
         if (transferId < 0) {
-            throw new IllegalArgumentException(
-                    "Идентификатор перевода не может быть отрицательным."
-            );
+            throw new IllegalArgumentException("Идентификатор перевода не может быть отрицательным.");
         }
 
         this.id = id;
