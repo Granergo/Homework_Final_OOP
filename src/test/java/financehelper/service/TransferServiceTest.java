@@ -1,3 +1,4 @@
+
 package financehelper.service;
 
 import financehelper.exception.FinanceException;
@@ -48,7 +49,7 @@ class TransferServiceTest {
         walletService.createWallet(1);
         walletService.createWallet(2);
 
-        CategoryService categoryService = new CategoryService(
+        new CategoryService(
                 categoryRepository,
                 operationRepository,
                 new InMemoryBudgetRepository()
@@ -184,6 +185,17 @@ class TransferServiceTest {
         assertEquals(
                 7L,
                 income.getCategoryId()
+        );
+
+        // Обе операции должны иметь общий идентификатор перевода.
+        assertTrue(expense.isTransfer());
+        assertTrue(income.isTransfer());
+
+        assertTrue(expense.getTransferId() > 0);
+
+        assertEquals(
+                expense.getTransferId(),
+                income.getTransferId()
         );
     }
 
@@ -361,7 +373,8 @@ class TransferServiceTest {
                 java.time.LocalDateTime.now(),
                 new BigDecimal("100.00"),
                 OperationType.EXPENSE,
-                8
+                8,
+                77L
         );
 
         // ID 1 уже занят первоначальной операцией.
@@ -371,7 +384,8 @@ class TransferServiceTest {
                 expense.getCreatedAt(),
                 new BigDecimal("100.00"),
                 OperationType.INCOME,
-                7
+                7,
+                77L
         );
 
         assertThrows(

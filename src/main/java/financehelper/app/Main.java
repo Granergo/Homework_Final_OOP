@@ -1,3 +1,4 @@
+
 package financehelper.app;
 
 import financehelper.exception.FinanceException;
@@ -22,6 +23,7 @@ import financehelper.service.CategoryService;
 import financehelper.service.DataExportService;
 import financehelper.service.DataImportService;
 import financehelper.service.FinanceService;
+import financehelper.service.NotificationService;
 import financehelper.service.StatisticsService;
 import financehelper.service.TransferService;
 import financehelper.service.WalletService;
@@ -29,6 +31,7 @@ import financehelper.storage.JsonDataStorage;
 import financehelper.ui.BudgetConsoleController;
 import financehelper.ui.ConsoleMenu;
 import financehelper.ui.DataExchangeConsoleController;
+import financehelper.ui.NotificationConsoleController;
 import financehelper.ui.StatisticsConsoleController;
 import financehelper.ui.TransferConsoleController;
 
@@ -137,6 +140,19 @@ public final class Main {
                             walletRepository
                     );
 
+            NotificationService notificationService =
+                    new NotificationService(
+                            walletService,
+                            financeService,
+                            budgetService
+                    );
+
+            NotificationConsoleController notificationController =
+                    new NotificationConsoleController(
+                            menu,
+                            notificationService
+                    );
+
             StatisticsService statisticsService =
                     new StatisticsService(
                             operationRepository,
@@ -200,7 +216,8 @@ public final class Main {
             TransferConsoleController transferController =
                     new TransferConsoleController(
                             menu,
-                            transferService
+                            transferService,
+                            notificationController
                     );
 
             // ==================== ГЛАВНЫЙ ЦИКЛ ====================
@@ -222,7 +239,8 @@ public final class Main {
                                 budgetController,
                                 statisticsController,
                                 dataExchangeController,
-                                transferController
+                                transferController,
+                                notificationController
                         );
 
                     } else {
@@ -230,7 +248,8 @@ public final class Main {
                         running = handleAuthorizationMenu(
                                 menu,
                                 authService,
-                                walletService
+                                walletService,
+                                notificationController
                         );
                     }
                 }
@@ -269,7 +288,8 @@ public final class Main {
     private static boolean handleAuthorizationMenu(
             ConsoleMenu menu,
             AuthService authService,
-            WalletService walletService
+            WalletService walletService,
+            NotificationConsoleController notificationController
     ) {
         int choice = menu.showAuthorizationMenu();
 
@@ -278,7 +298,8 @@ public final class Main {
             case 1 -> handleLogin(
                     menu,
                     authService,
-                    walletService
+                    walletService,
+                    notificationController
             );
 
             case 2 -> handleRegistration(
@@ -336,7 +357,8 @@ public final class Main {
     private static void handleLogin(
             ConsoleMenu menu,
             AuthService authService,
-            WalletService walletService
+            WalletService walletService,
+            NotificationConsoleController notificationController
     ) {
         menu.showInformation("Вход в аккаунт");
 
@@ -349,6 +371,8 @@ public final class Main {
             Wallet wallet = walletService.getOrCreateWallet(user.getId());
 
             menu.showLoginSuccess(user, wallet);
+
+            notificationController.showNotificationsIfAny(user.getId());
 
         } catch (FinanceException |
                  IllegalArgumentException |
@@ -370,7 +394,8 @@ public final class Main {
             BudgetConsoleController budgetController,
             StatisticsConsoleController statisticsController,
             DataExchangeConsoleController dataExchangeController,
-            TransferConsoleController transferController
+            TransferConsoleController transferController,
+            NotificationConsoleController notificationController
     ) {
         User currentUser = authService.getCurrentUser().orElse(null);
 
@@ -392,13 +417,18 @@ public final class Main {
                 );
 
                 menu.showWalletOverview(wallet, balance);
+
+                notificationController.showNotificationsIfAny(
+                        currentUser.getId()
+                );
             }
 
             case 2 -> handleOperationsMenu(
                     menu,
                     currentUser,
                     walletService,
-                    financeService
+                    financeService,
+                    notificationController
             );
 
             case 3 -> handleCategoriesMenu(
@@ -407,17 +437,33 @@ public final class Main {
                     categoryService
             );
 
-            case 4 -> budgetController.run(currentUser.getId());
+            case 4 -> {
+                budgetController.run(currentUser.getId());
+
+                notificationController.showNotificationsIfAny(
+                        currentUser.getId()
+                );
+            }
 
             case 5 -> statisticsController.run(currentUser.getId());
 
             case 6 -> transferController.run(currentUser.getId());
 
-            case 7 -> dataExchangeController.run(currentUser.getId());
+            case 7 -> {
+                dataExchangeController.run(currentUser.getId());
 
-            case 8 -> menu.showHelp();
+                notificationController.showNotificationsIfAny(
+                        currentUser.getId()
+                );
+            }
 
-            case 9 -> {
+            case 8 -> notificationController.showNotifications(
+                    currentUser.getId()
+            );
+
+            case 9 -> menu.showHelp();
+
+            case 10 -> {
                 authService.logout();
                 menu.showLogoutSuccess();
             }
@@ -436,7 +482,8 @@ public final class Main {
             ConsoleMenu menu,
             User currentUser,
             WalletService walletService,
-            FinanceService financeService
+            FinanceService financeService,
+            NotificationConsoleController notificationController
     ) {
         Wallet wallet = walletService.getOrCreateWallet(
                 currentUser.getId()
@@ -454,7 +501,8 @@ public final class Main {
                     userId,
                     walletId,
                     OperationType.INCOME,
-                    financeService
+                    financeService,
+                    notificationController
             );
 
             case 2 -> handleAddOperation(
@@ -462,7 +510,8 @@ public final class Main {
                     userId,
                     walletId,
                     OperationType.EXPENSE,
-                    financeService
+                    financeService,
+                    notificationController
             );
 
             case 3 -> menu.showOperationHistory(
@@ -488,14 +537,16 @@ public final class Main {
                     menu,
                     userId,
                     walletId,
-                    financeService
+                    financeService,
+                    notificationController
             );
 
             case 7 -> handleDeleteOperation(
                     menu,
                     userId,
                     walletId,
-                    financeService
+                    financeService,
+                    notificationController
             );
         }
     }
@@ -507,7 +558,8 @@ public final class Main {
             long userId,
             long walletId,
             OperationType type,
-            FinanceService financeService
+            FinanceService financeService,
+            NotificationConsoleController notificationController
     ) {
         List<Category> categories =
                 financeService.getCategories(userId, type);
@@ -560,6 +612,8 @@ public final class Main {
                     categoryName,
                     balance
             );
+
+            notificationController.showNotificationsIfAny(userId);
 
         } catch (FinanceException |
                  IllegalArgumentException |
@@ -667,7 +721,8 @@ public final class Main {
             ConsoleMenu menu,
             long userId,
             long walletId,
-            FinanceService financeService
+            FinanceService financeService,
+            NotificationConsoleController notificationController
     ) {
         List<FinancialOperation> operations =
                 financeService.getOperations(walletId);
@@ -769,6 +824,8 @@ public final class Main {
                     balance
             );
 
+            notificationController.showNotificationsIfAny(userId);
+
         } catch (FinanceException |
                  IllegalArgumentException |
                  IllegalStateException e) {
@@ -783,7 +840,8 @@ public final class Main {
             ConsoleMenu menu,
             long userId,
             long walletId,
-            FinanceService financeService
+            FinanceService financeService,
+            NotificationConsoleController notificationController
     ) {
         List<FinancialOperation> operations =
                 financeService.getOperations(walletId);
@@ -844,6 +902,8 @@ public final class Main {
                     deletedOperation,
                     balance
             );
+
+            notificationController.showNotificationsIfAny(userId);
 
         } catch (FinanceException |
                  IllegalArgumentException |

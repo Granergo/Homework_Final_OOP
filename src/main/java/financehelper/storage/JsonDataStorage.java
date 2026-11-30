@@ -1,3 +1,4 @@
+
 package financehelper.storage;
 
 import com.google.gson.Gson;
@@ -7,6 +8,7 @@ import financehelper.model.Budget;
 import financehelper.model.Category;
 import financehelper.model.FinancialOperation;
 import financehelper.model.OperationType;
+import financehelper.model.TransferIntegrityValidator;
 import financehelper.model.User;
 import financehelper.model.Wallet;
 import financehelper.repository.BudgetRepository;
@@ -27,7 +29,9 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class JsonDataStorage {
 
@@ -129,6 +133,10 @@ public final class JsonDataStorage {
             wallets = convertWallets(data.wallets);
             categories = convertCategories(data.categories);
             operations = convertOperations(data.operations);
+
+            // Проверяем целостность пар до изменения репозиториев.
+            TransferIntegrityValidator.validateAll(operations);
+
             budgets = convertBudgets(data.budgets);
 
         } catch (JsonParseException | IllegalArgumentException e) {
@@ -154,9 +162,12 @@ public final class JsonDataStorage {
                 categoryRepository.save(category);
             }
 
-            for (FinancialOperation operation : operations) {
-                operationRepository.save(operation);
-            }
+            // Обычные операции загружаются по одной,
+            // переводы восстанавливаются только целыми парами.
+            restoreOperations(
+                    operations,
+                    operationRepository
+            );
 
             for (Budget budget : budgets) {
                 budgetRepository.save(budget);
@@ -210,8 +221,20 @@ public final class JsonDataStorage {
                 .map(CategoryData::new)
                 .toList();
 
-        data.operations = operationRepository.findAll()
-                .stream()
+        List<FinancialOperation> allOperations =
+                operationRepository.findAll();
+
+        try {
+            TransferIntegrityValidator.validateAll(allOperations);
+        } catch (IllegalArgumentException e) {
+            throw new IOException(
+                    "Нельзя сохранить хранилище: "
+                            + "обнаружена повреждённая пара переводов.",
+                    e
+            );
+        }
+
+        data.operations = allOperations.stream()
                 .map(OperationData::new)
                 .toList();
 
@@ -377,12 +400,72 @@ public final class JsonDataStorage {
                             LocalDateTime.parse(record.createdAt),
                             new BigDecimal(record.amount),
                             OperationType.valueOf(record.type),
-                            record.categoryId
+                            record.categoryId,
+                            record.transferId
                     )
             );
         }
 
         return result;
+    }
+
+    // ==================== ВОССТАНОВЛЕНИЕ ОПЕРАЦИЙ ====================
+
+    /**
+     * Восстанавливает обычные операции и парные переводы.
+     *
+     * Обычные операции сохраняются по одной.
+     * Переводы восстанавливаются только целыми парами.
+     *
+     * До вызова метода список уже должен пройти
+     * TransferIntegrityValidator.validateAll().
+     */
+    private void restoreOperations(
+            List<FinancialOperation> operations,
+            FinancialOperationRepository operationRepository
+    ) {
+        Map<Long, List<FinancialOperation>> transferGroups =
+                new LinkedHashMap<>();
+
+        for (FinancialOperation operation : operations) {
+
+            if (operation.isTransfer()) {
+                transferGroups
+                        .computeIfAbsent(
+                                operation.getTransferId(),
+                                ignored -> new ArrayList<>()
+                        )
+                        .add(operation);
+
+            } else {
+                operationRepository.save(operation);
+            }
+        }
+
+        for (Map.Entry<Long, List<FinancialOperation>> entry
+                : transferGroups.entrySet()) {
+
+            List<FinancialOperation> pair = entry.getValue();
+
+            FinancialOperation expense = pair.stream()
+                    .filter(operation ->
+                            operation.getType() == OperationType.EXPENSE
+                    )
+                    .findFirst()
+                    .orElseThrow();
+
+            FinancialOperation income = pair.stream()
+                    .filter(operation ->
+                            operation.getType() == OperationType.INCOME
+                    )
+                    .findFirst()
+                    .orElseThrow();
+
+            operationRepository.saveTransferPair(
+                    expense,
+                    income
+            );
+        }
     }
 
     // ==================== ПРЕОБРАЗОВАНИЕ БЮДЖЕТОВ ====================
@@ -516,6 +599,7 @@ public final class JsonDataStorage {
         private String amount;
         private String type;
         private long categoryId;
+        private long transferId;
 
         private OperationData() {
         }
@@ -527,6 +611,7 @@ public final class JsonDataStorage {
             amount = operation.getAmount().toPlainString();
             type = operation.getType().name();
             categoryId = operation.getCategoryId();
+            transferId = operation.getTransferId();
         }
     }
 

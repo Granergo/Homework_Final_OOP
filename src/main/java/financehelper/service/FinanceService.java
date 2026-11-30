@@ -1,9 +1,11 @@
+
 package financehelper.service;
 
 import financehelper.exception.FinanceException;
 import financehelper.model.Category;
 import financehelper.model.FinancialOperation;
 import financehelper.model.OperationType;
+import financehelper.model.TransferIntegrityValidator;
 import financehelper.model.Wallet;
 import financehelper.repository.CategoryRepository;
 import financehelper.repository.FinancialOperationRepository;
@@ -22,6 +24,7 @@ public class FinanceService {
     private final CategoryRepository categoryRepository;
 
     private long nextOperationId;
+    private long nextTransferId;
 
     public FinanceService(
             WalletRepository walletRepository,
@@ -40,19 +43,36 @@ public class FinanceService {
         this.operationRepository = operationRepository;
         this.categoryRepository = categoryRepository;
 
-        long maxId = operationRepository.findAll()
-                .stream()
+        List<FinancialOperation> existingOperations =
+                operationRepository.findAll();
+
+        // Не начинаем работу с повреждённой историей переводов.
+        TransferIntegrityValidator.validateAll(existingOperations);
+
+        long maxOperationId = existingOperations.stream()
                 .mapToLong(FinancialOperation::getId)
                 .max()
                 .orElse(0);
 
-        if (maxId == Long.MAX_VALUE) {
+        long maxTransferId = existingOperations.stream()
+                .mapToLong(FinancialOperation::getTransferId)
+                .max()
+                .orElse(0);
+
+        if (maxOperationId == Long.MAX_VALUE) {
             throw new IllegalStateException(
                     "Достигнут предел идентификаторов операций."
             );
         }
 
-        nextOperationId = maxId + 1;
+        if (maxTransferId == Long.MAX_VALUE) {
+            throw new IllegalStateException(
+                    "Достигнут предел идентификаторов переводов."
+            );
+        }
+
+        nextOperationId = maxOperationId + 1;
+        nextTransferId = maxTransferId + 1;
     }
 
     // ==================== СОЗДАНИЕ ДОХОДА ====================
@@ -88,8 +108,10 @@ public class FinanceService {
     // ==================== АТОМАРНЫЙ ПЕРЕВОД ====================
 
     /**
-     * Создаёт две связанные по смыслу финансовые операции:
+     * Создаёт две связанные финансовые операции:
      * расход отправителя и доход получателя.
+     *
+     * Обе операции получают общий transferId.
      *
      * Оба кошелька, обе категории и достаточность средств
      * проверяются до сохранения операций.
@@ -148,8 +170,6 @@ public class FinanceService {
         }
 
         // Для двух операций нужны два последовательных ID.
-        // Long.MAX_VALUE оставляем зарезервированным как
-        // значение, означающее отсутствие следующего ID.
         if (nextOperationId <= 0
                 || nextOperationId > Long.MAX_VALUE - 2) {
             throw new IllegalStateException(
@@ -157,8 +177,17 @@ public class FinanceService {
             );
         }
 
+        if (nextTransferId <= 0
+                || nextTransferId == Long.MAX_VALUE) {
+            throw new IllegalStateException(
+                    "Достигнут предел идентификаторов переводов."
+            );
+        }
+
         long expenseOperationId = nextOperationId;
         long incomeOperationId = nextOperationId + 1;
+
+        long transferId = nextTransferId;
 
         // Время обеих операций должно совпадать.
         LocalDateTime transferTime = LocalDateTime.now();
@@ -169,7 +198,8 @@ public class FinanceService {
                 transferTime,
                 amount,
                 OperationType.EXPENSE,
-                expenseCategory.getId()
+                expenseCategory.getId(),
+                transferId
         );
 
         FinancialOperation income = new FinancialOperation(
@@ -178,15 +208,17 @@ public class FinanceService {
                 transferTime,
                 amount,
                 OperationType.INCOME,
-                incomeCategory.getId()
+                incomeCategory.getId(),
+                transferId
         );
 
         // Репозиторий обязан сохранить обе операции
         // либо не сохранить ни одной.
         operationRepository.saveTransferPair(expense, income);
 
-        // ID увеличиваются только после успешного сохранения пары.
+        // Номера увеличиваются только после успешного сохранения.
         nextOperationId += 2;
+        nextTransferId++;
 
         return new TransferOperations(expense, income);
     }
@@ -194,11 +226,13 @@ public class FinanceService {
     // ==================== ИМПОРТ ФИНАНСОВОЙ ОПЕРАЦИИ ====================
 
     /**
-     * Создаёт операцию с сохранением исходной даты и времени.
+     * Создаёт обычную операцию с сохранением исходной даты и времени.
      *
      * Используется при восстановлении истории из резервной копии.
      * Новая операция получает новый локальный идентификатор
      * и привязывается к кошельку текущего пользователя.
+     *
+     * Импортируемая операция не является частью перевода.
      */
     public synchronized FinancialOperation importOperation(
             long walletId,
@@ -308,6 +342,14 @@ public class FinanceService {
         FinancialOperation oldOperation =
                 findWalletOperation(walletId, operationId);
 
+        if (oldOperation.isTransfer()) {
+            throw new FinanceException(
+                    "Нельзя независимо редактировать операцию перевода №"
+                            + oldOperation.getTransferId()
+                            + ". Обе операции перевода должны оставаться связанными."
+            );
+        }
+
         Wallet wallet = findWallet(walletId);
         Category newCategory = findCategory(newCategoryId);
 
@@ -344,6 +386,14 @@ public class FinanceService {
     ) {
         FinancialOperation operation =
                 findWalletOperation(walletId, operationId);
+
+        if (operation.isTransfer()) {
+            throw new FinanceException(
+                    "Нельзя независимо удалить операцию перевода №"
+                            + operation.getTransferId()
+                            + ". Обе операции перевода должны оставаться связанными."
+            );
+        }
 
         boolean deleted = operationRepository.deleteById(operationId);
 

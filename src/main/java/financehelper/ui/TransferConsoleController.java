@@ -1,19 +1,25 @@
+
 package financehelper.ui;
 
 import financehelper.service.TransferService;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public class TransferConsoleController {
 
     private final ConsoleMenu menu;
     private final TransferService transferService;
+    private final NotificationConsoleController notificationController;
 
     public TransferConsoleController(
             ConsoleMenu menu,
-            TransferService transferService
+            TransferService transferService,
+            NotificationConsoleController notificationController
     ) {
-        if (menu == null || transferService == null) {
+        if (menu == null
+                || transferService == null
+                || notificationController == null) {
             throw new IllegalArgumentException(
                     "Параметры контроллера переводов не должны быть пустыми."
             );
@@ -21,6 +27,7 @@ public class TransferConsoleController {
 
         this.menu = menu;
         this.transferService = transferService;
+        this.notificationController = notificationController;
     }
 
     // ==================== ОСНОВНОЙ ПРОЦЕСС ПЕРЕВОДА ====================
@@ -47,9 +54,9 @@ public class TransferConsoleController {
             return;
         }
 
+        TransferService.TransferResult result;
+
         try {
-            // Первый этап: проверка и подготовка.
-            // Финансовые операции ещё не создаются.
             TransferService.PreparedTransfer prepared =
                     transferService.prepareTransfer(
                             senderUserId,
@@ -70,19 +77,20 @@ public class TransferConsoleController {
                 return;
             }
 
-            // Второй этап: фактическое выполнение.
-            TransferService.TransferResult result =
-                    transferService.executeTransfer(prepared);
-
-            showResult(result);
+            result = transferService.executeTransfer(prepared);
 
         } catch (RuntimeException e) {
             menu.showError(
                     "Не удалось выполнить перевод.\n"
-                            + "Балансы не должны быть изменены.\n"
                             + "Причина: " + e.getMessage()
             );
+            return;
         }
+
+        showResult(result);
+
+        // Проверяем состояние отправителя после перевода.
+        notificationController.showNotificationsIfAny(senderUserId);
     }
 
     // ==================== ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР ====================
@@ -138,7 +146,7 @@ public class TransferConsoleController {
     private String formatAmount(BigDecimal amount) {
         return amount.setScale(
                 2,
-                java.math.RoundingMode.HALF_UP
+                RoundingMode.HALF_UP
         ).toPlainString() + " ₽";
     }
 }

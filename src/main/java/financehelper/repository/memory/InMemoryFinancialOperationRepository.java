@@ -1,6 +1,8 @@
+
 package financehelper.repository.memory;
 
 import financehelper.model.FinancialOperation;
+import financehelper.model.TransferIntegrityValidator;
 import financehelper.model.OperationType;
 import financehelper.repository.FinancialOperationRepository;
 
@@ -15,11 +17,20 @@ public class InMemoryFinancialOperationRepository
     private final Map<Long, FinancialOperation> operations =
             new LinkedHashMap<>();
 
+    // ==================== СОХРАНЕНИЕ ОБЫЧНОЙ ОПЕРАЦИИ ====================
+
     @Override
     public synchronized void save(FinancialOperation operation) {
         if (operation == null) {
             throw new IllegalArgumentException(
                     "Финансовая операция не может быть пустой."
+            );
+        }
+
+        if (operation.isTransfer()) {
+            throw new IllegalArgumentException(
+                    "Операции перевода можно сохранять "
+                            + "только парным методом saveTransferPair()."
             );
         }
 
@@ -32,24 +43,33 @@ public class InMemoryFinancialOperationRepository
         operations.put(operation.getId(), operation);
     }
 
-    /**
-     * Атомарное сохранение двух операций перевода.
-     *
-     * Перед изменением хранилища выполняются все проверки.
-     * Поэтому ошибка валидации не оставляет частично сохранённую пару.
-     */
+    // ==================== АТОМАРНОЕ СОХРАНЕНИЕ ПЕРЕВОДА ====================
+
     @Override
     public synchronized void saveTransferPair(
             FinancialOperation expense,
             FinancialOperation income
     ) {
-        validateTransferPair(expense, income);
+        TransferIntegrityValidator.validatePair(expense, income);
 
-        // Проверяем оба идентификатора до первой записи.
+        // Проверяем оба ID до первой записи.
         if (operations.containsKey(expense.getId())
                 || operations.containsKey(income.getId())) {
             throw new IllegalStateException(
                     "Одна из операций перевода уже существует."
+            );
+        }
+
+        // Один transferId нельзя использовать повторно.
+        boolean transferAlreadyExists = operations.values()
+                .stream()
+                .anyMatch(operation ->
+                        operation.getTransferId() == expense.getTransferId()
+                );
+
+        if (transferAlreadyExists) {
+            throw new IllegalStateException(
+                    "Перевод с таким идентификатором уже существует."
             );
         }
 
@@ -58,52 +78,7 @@ public class InMemoryFinancialOperationRepository
         operations.put(income.getId(), income);
     }
 
-    private void validateTransferPair(
-            FinancialOperation expense,
-            FinancialOperation income
-    ) {
-        if (expense == null || income == null) {
-            throw new IllegalArgumentException(
-                    "Обе операции перевода должны быть заполнены."
-            );
-        }
-
-        if (expense.getId() == income.getId()) {
-            throw new IllegalArgumentException(
-                    "Операции перевода должны иметь разные идентификаторы."
-            );
-        }
-
-        if (expense.getWalletId() == income.getWalletId()) {
-            throw new IllegalArgumentException(
-                    "Перевод должен выполняться между разными кошельками."
-            );
-        }
-
-        if (expense.getType() != OperationType.EXPENSE) {
-            throw new IllegalArgumentException(
-                    "Первая операция перевода должна быть расходом."
-            );
-        }
-
-        if (income.getType() != OperationType.INCOME) {
-            throw new IllegalArgumentException(
-                    "Вторая операция перевода должна быть доходом."
-            );
-        }
-
-        if (expense.getAmount().compareTo(income.getAmount()) != 0) {
-            throw new IllegalArgumentException(
-                    "Суммы списания и зачисления должны совпадать."
-            );
-        }
-
-        if (!expense.getCreatedAt().equals(income.getCreatedAt())) {
-            throw new IllegalArgumentException(
-                    "Операции перевода должны иметь одинаковое время создания."
-            );
-        }
-    }
+    // ==================== ОБНОВЛЕНИЕ ОПЕРАЦИИ ====================
 
     @Override
     public synchronized void update(FinancialOperation operation) {
@@ -121,6 +96,12 @@ public class InMemoryFinancialOperationRepository
             );
         }
 
+        if (existing.isTransfer() || operation.isTransfer()) {
+            throw new IllegalStateException(
+                    "Нельзя независимо изменять операцию перевода."
+            );
+        }
+
         if (existing.getWalletId() != operation.getWalletId()) {
             throw new IllegalStateException(
                     "Нельзя перенести операцию в другой кошелёк."
@@ -130,6 +111,8 @@ public class InMemoryFinancialOperationRepository
         operations.put(operation.getId(), operation);
     }
 
+    // ==================== УДАЛЕНИЕ ОПЕРАЦИИ ====================
+
     @Override
     public synchronized boolean deleteById(long id) {
         if (id <= 0) {
@@ -138,8 +121,23 @@ public class InMemoryFinancialOperationRepository
             );
         }
 
-        return operations.remove(id) != null;
+        FinancialOperation existing = operations.get(id);
+
+        if (existing == null) {
+            return false;
+        }
+
+        if (existing.isTransfer()) {
+            throw new IllegalStateException(
+                    "Нельзя независимо удалять операцию перевода."
+            );
+        }
+
+        operations.remove(id);
+        return true;
     }
+
+    // ==================== ПОИСК ПО ID ====================
 
     @Override
     public synchronized Optional<FinancialOperation> findById(long id) {
@@ -151,6 +149,8 @@ public class InMemoryFinancialOperationRepository
 
         return Optional.ofNullable(operations.get(id));
     }
+
+    // ==================== ПОИСК ПО КОШЕЛЬКУ ====================
 
     @Override
     public synchronized List<FinancialOperation> findByWalletId(
@@ -164,9 +164,13 @@ public class InMemoryFinancialOperationRepository
 
         return operations.values()
                 .stream()
-                .filter(operation -> operation.getWalletId() == walletId)
+                .filter(operation ->
+                        operation.getWalletId() == walletId
+                )
                 .toList();
     }
+
+    // ==================== ПРОВЕРКА КАТЕГОРИИ ====================
 
     @Override
     public synchronized boolean existsByCategoryId(long categoryId) {
@@ -182,6 +186,8 @@ public class InMemoryFinancialOperationRepository
                         operation.getCategoryId() == categoryId
                 );
     }
+
+    // ==================== ПОЛУЧЕНИЕ ВСЕХ ОПЕРАЦИЙ ====================
 
     @Override
     public synchronized List<FinancialOperation> findAll() {
